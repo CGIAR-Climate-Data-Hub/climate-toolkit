@@ -17,6 +17,14 @@ Dependencies: pandas, numpy, climate_toolkit (preprocess_data, seasons.py)
 
 import os
 import sys
+from climate_toolkit.climatology.crop_heat_stress import (
+    resolve_crop_heat_profile,
+    summarize_crop_heat_spells,
+    aggregate_crop_heat_spells,
+    print_crop_heat_spells,
+    add_crop_heat_cli_argument,
+    load_crop_heat_thresholds_file,
+)
 import math
 import json
 import argparse
@@ -899,6 +907,7 @@ def season_statistics(
     season_df: Optional[pd.DataFrame] = None,
     thi_profile: Optional[Dict[str, Any]] = None,
     human_heat_bundle: Optional[Dict[str, Any]] = None,
+    crop_heat_profile: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Essential agro metrics for one season.
@@ -1004,6 +1013,8 @@ def season_statistics(
         result['human_heat_stress'] = human_heat
     if heat_stress:
         result['livestock_heat_stress'] = heat_stress
+    if crop_heat_profile is not None:
+        result["crop_heat_spells"] = summarize_crop_heat_spells(df, onset_ts, cess_ts, crop_heat_profile)
     return result
 
 # LTM (Long-Term Mean) aggregation across years per season window
@@ -1240,6 +1251,9 @@ def ltm_season_summary(
             'length_days_avg': _avg([s.get('length_days') for s in seasons], 1),
         }
 
+        heat = aggregate_crop_heat_spells([s.get("crop_heat_spells") for s in seasons])
+        if heat is not None:
+            block["crop_heat_spells"] = heat
         for cat in ('precipitation', 'temperature', 'water_balance', 'vpd', 'human_heat_stress', 'livestock_heat_stress'):
             pool: Dict[str, List[float]] = {}
             for s in seasons:
@@ -1714,6 +1728,7 @@ def _compile_season_results_with_options(
     include_season_overall_statistics: bool = True,
     thi_profile: Optional[Dict[str, Any]] = None,
     human_heat_bundle: Optional[Dict[str, Any]] = None,
+    crop_heat_profile: Optional[Dict[str, Any]] = None,
     return_breakdown: bool = False,
 ) -> Any:
     season_results: List[Dict[str, Any]] = []
@@ -1758,6 +1773,8 @@ def _compile_season_results_with_options(
             reduction_breakdown["core_seconds"] += perf_counter() - core_started
             if not stats:
                 continue
+            if crop_heat_profile is not None:
+                stats["crop_heat_spells"] = summarize_crop_heat_spells(df, onset_ts, cess_ts, crop_heat_profile)
             stats['year'] = year
             stats['season_number'] = i
             stats['regime'] = season.get('regime', 'auto')
@@ -1818,6 +1835,8 @@ def _compile_season_results_with_options(
                         human_heat_bundle=human_heat_bundle,
                     )
                 if ssub:
+                    if crop_heat_profile is not None:
+                        ssub["crop_heat_spells"] = summarize_crop_heat_spells(df, sub_onset_ts, sub_cess_ts, crop_heat_profile)
                     ssub['regime'] = es.get('regime', 'eto')
                     sub_results.append(ssub)
             if sub_results or season.get('eto_seasons') is not None:
@@ -1885,6 +1904,7 @@ def analyze_climate_statistics(
     ee_project_id: Optional[str] = None,
     workers: int = 1,
     verbose: bool = False,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run the full seasonal climate-statistics pipeline for one location.
 
@@ -1974,9 +1994,14 @@ def analyze_climate_statistics(
     temp_source : str, optional
         Temperature source for paired mode (e.g. ``'era5_land'``,
         ``'era_5'``). Must be provided together with ``precip_source``.
+    crop_heat_thresholds : dict, optional
+        Explicit moderate/severe/extreme daily Tmax thresholds in Celsius, plus
+        optional reference. Requires crop_name. Adds seasonal crop_heat_spells;
+        incomplete seasons have null maxima and observed lower bounds.
     crop_name : str, optional
-        Crop name used to look up a crop-calendar season preset (e.g.
-        ``'maize'``). Requires ``calendar_source``. Default None.
+        Crop name for an optional calendar preset and/or explicit crop heat
+        thresholds (e.g. ``'maize'``). Calendar lookup requires
+        ``calendar_source``; heat thresholds do not. Default None.
     calendar_source : str, optional
         Crop-calendar dataset used with ``crop_name``. Only
         ``'ggcmi'`` is supported. When given without ``fixed_season``,
@@ -2132,6 +2157,7 @@ def analyze_climate_statistics(
     lat, lon = location_coord
     run_started = perf_counter()
     try:
+        crop_heat_profile = resolve_crop_heat_profile(crop_name, crop_heat_thresholds)
         thi_profile = resolve_thi_profile(
             livestock_type=livestock_type,
             climate_profile=livestock_climate_profile,
@@ -2358,6 +2384,7 @@ def analyze_climate_statistics(
         include_season_overall_statistics=include_season_overall_statistics,
         thi_profile=thi_profile,
         human_heat_bundle=human_heat_bundle,
+        crop_heat_profile=crop_heat_profile,
         return_breakdown=True,
     )
     reduce_elapsed = perf_counter() - reduce_started
@@ -2507,6 +2534,7 @@ def analyze_climate_statistics(
             include_season_raw_summary=include_season_raw_summary,
             include_season_overall_statistics=include_season_overall_statistics,
             thi_profile=thi_profile,
+            crop_heat_profile=crop_heat_profile,
             return_breakdown=True,
         )
         reduce_elapsed = perf_counter() - reduce_started
@@ -2811,6 +2839,7 @@ def print_seasons(seasons: List[Dict]) -> None:
                   f"mean_vpd={v.get('mean_vpd_kpa')} kPa | "
                   f"max_vpd={v.get('max_vpd_kpa')} kPa | "
                   f"method={v.get('method')}")
+        print_crop_heat_spells(s.get("crop_heat_spells"))
         hh = s.get('human_heat_stress') or {}
         if hh:
             print(f"    Human heat    : "
@@ -2922,6 +2951,7 @@ def print_ltm_by_season(ltm: Dict[str, Any],
                   f"mean_vpd={v.get('mean_vpd_kpa')} kPa | "
                   f"max_vpd={v.get('max_vpd_kpa')} kPa | "
                   f"method={v.get('method')}")
+        print_crop_heat_spells(w.get("crop_heat_spells"))
         hh = w.get('human_heat_stress') or {}
         if hh:
             print(f"    Human heat    : "
@@ -3263,7 +3293,9 @@ def main() -> int:
     parser.add_argument('--verbose', action='store_true',
                         help='Show detailed season-detection diagnostics and per-year logs.')
 
+    add_crop_heat_cli_argument(parser)
     args = parser.parse_args()
+    crop_heat_thresholds = load_crop_heat_thresholds_file(args.crop_heat_thresholds_file)
 
     try:
         lat, lon = map(float, args.location.split(','))
@@ -3314,6 +3346,7 @@ def main() -> int:
         ee_project_id=args.project_id,
         workers=args.workers,
         verbose=args.verbose,
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
     )
 
     # Display

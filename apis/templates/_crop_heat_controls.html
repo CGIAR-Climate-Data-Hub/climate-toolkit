@@ -1,0 +1,11 @@
+<fieldset class="bg-white p-6 rounded-lg shadow">
+    <legend class="text-lg font-semibold">Crop heat spells (optional)</legend>
+    <p>Longest run of days at or above each daily maximum temperature threshold. Supply all three values or leave all empty. These are your screening thresholds, not built-in crop damage limits.</p>
+    {% if crop_heat_needs_crop %}
+    <label>Crop <input name="heat_crop_name" type="text" placeholder="Maize"></label>
+    {% endif %}
+    {% for band in ['moderate', 'severe', 'extreme'] %}
+    <label>{{ band|capitalize }} (°C) <input name="heat_{{ band }}" type="number" step="any"></label>
+    {% endfor %}
+    <label>Threshold reference (optional) <input name="heat_reference" type="text"></label>
+</fieldset>

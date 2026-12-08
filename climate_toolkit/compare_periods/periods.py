@@ -17,6 +17,14 @@ Plain `chirps_v2` source is legacy behavior: statistics.py injects default tmax=
 """
 
 import sys
+from climate_toolkit.climatology.crop_heat_stress import (
+    resolve_crop_heat_profile,
+    aggregate_crop_heat_seasons,
+    compare_crop_heat_spells,
+    print_crop_heat_spells,
+    add_crop_heat_cli_argument,
+    load_crop_heat_thresholds_file,
+)
 import json
 import argparse
 import shutil
@@ -83,7 +91,7 @@ def _is_num(x: Any) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 def _round(d: Any, n: int = 2) -> Any:
-    if isinstance(d, dict):  return {k: _round(v, n) for k, v in d.items()}
+    if isinstance(d, dict):  return {k: v if k == "crop_heat_spells" else _round(v, n) for k, v in d.items()}
     if isinstance(d, list):  return [_round(v, n) for v in d]
     return round(d, n) if _is_num(d) else d
 
@@ -822,6 +830,9 @@ def _agg_seasons(seasons: List[Dict[str, Any]]) -> Dict[str, Any]:
     methodology = _summarize_methodology_rows(seasons)
     if methodology:
         out["water_balance_methodology"] = methodology
+    heat = aggregate_crop_heat_seasons(seasons)
+    if heat is not None:
+        out["crop_heat_spells"] = heat
     return out
 
 
@@ -991,6 +1002,9 @@ def _diff_block(a: Dict, b: Dict, a_lbl: str, b_lbl: str,
                           "pct":    round(p,  2) if _is_num(p) else None}
         if cat_out:
             out[cat] = cat_out
+    ah, bh = a.get("crop_heat_spells"), b.get("crop_heat_spells")
+    if ah is not None or bh is not None:
+        out["crop_heat_spells"] = compare_crop_heat_spells(ah or {}, bh or {}, a_lbl, b_lbl)
     return out
 
 def _diff_raw(focal_raw: List[Dict], baseline_raw: List[Dict],
@@ -1071,6 +1085,7 @@ def compare(
     spi_ref_end: Optional[str] = None,
     workers: int = 1,
     ee_project_id: Optional[str] = None,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Compare a focal year's climate against a multi-year baseline climatology.
 
@@ -1140,6 +1155,11 @@ def compare(
     crop_name : str, optional
         Crop name used when requesting external crop-calendar presets
         (e.g. GGCMI) via ``calendar_source``, e.g. ``'maize'``.
+        Also identifies the crop when explicit heat thresholds are requested.
+    crop_heat_thresholds : dict, optional
+        Moderate/severe/extreme daily Tmax thresholds in Celsius, plus optional
+        reference. Compare mean seasonal longest runs using identical profiles;
+        incomplete seasons are excluded and zero-baseline percentages are null.
         Default None.
     livestock_type : str, optional
         Livestock THI (temperature-humidity index) heat-stress profile,
@@ -1295,7 +1315,9 @@ def compare(
         paired_kw["precip_source"] = precip_source
     if temp_source:
         paired_kw["temp_source"] = temp_source
+    resolve_crop_heat_profile(crop_name, crop_heat_thresholds)
     calendar_kw = {
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "crop_name": crop_name,
         "livestock_type": livestock_type,
         "livestock_climate_profile": livestock_climate_profile,
@@ -1525,6 +1547,9 @@ def _print_block(diff: Dict[str, Any]) -> None:
         return
     rows = []
     for cat, metrics in diff.items():
+        if cat == "crop_heat_spells":
+            print_crop_heat_spells(metrics)
+            continue
         for metric, vals in metrics.items():
             if not isinstance(vals, dict):
                 continue
@@ -1834,7 +1859,9 @@ def main() -> int:
                          "  Two seasons   : '03-01:05-31,10-01:12-15'\n"
                          "  Year-crossing : '11-01:02-28'"))
     p.add_argument("--output", default=None, help="Write JSON results to this path")
+    add_crop_heat_cli_argument(p)
     args = p.parse_args()
+    crop_heat_thresholds = load_crop_heat_thresholds_file(args.crop_heat_thresholds_file)
 
     try:
         lat, lon = (float(x) for x in args.location.replace(" ", ",").split(","))
@@ -1866,6 +1893,7 @@ def main() -> int:
         spi_ref_start=args.spi_ref_start,
         spi_ref_end=args.spi_ref_end,
         workers=args.workers,
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
     )
     rendered = json.dumps(result, indent=2, default=str)
     if args.format == "json":

@@ -1,3 +1,4 @@
+<!-- source-sha256: 82695ff1fc23fedaecd8df0d36bf10368d1db4459d4dc323c97eef23780f746d -->
 # Analyse {#analysis}
 
 ## Statistiques climatiques {#climate-statistics}
@@ -30,4 +31,9 @@ Référence détaillée générée depuis la documentation Python (en anglais).
 
 ::: climate_toolkit.compare_periods.periods.compare
 
-<!-- source-sha256: 90adf66004980a6a2d2550ccc969e75fc6d986f940a565da49b76ac87d5ff1d0 -->
+
+## Durée des séquences de chaleur des cultures
+
+Activez la fonction avec `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` et un nom de culture dans les statistiques saisonnières, les risques, les comparaisons de périodes, leurs ensembles ou le pipeline. Le bloc saisonnier `crop_heat_spells` indique les plus longues séquences atteignant les seuils explicites de Tmax quotidienne, leurs dates et leur couverture. Lorsqu’un bloc est produit, des observations de Tmax incomplètes donnent des maxima définitifs égaux à `null` ; les contrôles de couverture en amont peuvent rejeter la demande ou omettre une saison vide. Les résumés moyennent les maxima saisonniers en conservant les positions saisonnières. Les comparaisons d’ensemble avec l’année focale observée conservent les indicateurs de chaleur. Les différences sont en jours ; les variations en pourcentage sont non définies (`null`) si la référence vaut zéro. Les comptes `NTx35`/`NTx40` sont inchangés. Aucun seuil universel par culture n’est fourni.
+
+[Durée des séquences de chaleur des cultures](../crop_heat_workflow.fr.md).

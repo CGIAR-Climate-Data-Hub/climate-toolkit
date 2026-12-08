@@ -1,3 +1,4 @@
+<!-- source-sha256: 689659e946d136e09c770cfb585938389c3b3dc8ffe464c00150982e39557382 -->
 # Résultats par module {#outputs-by-module}
 
 Retrouvez les **tableaux et figures produits par chaque module**, leur format, les colonnes et les fichiers attendus avant de lancer une analyse. Les signatures et les paramètres des fonctions figurent dans la [référence de l’API Python](api/index.md).
@@ -169,4 +170,9 @@ Avec `fixed_season`, le début de la saison doit se situer entre les dates deman
 
 **Légende :** ❌ aucune figure · ⚠️ figures facultatives · ✅ figures incluses.
 
-<!-- source-sha256: 1f7101684228d6a8cd147ddaee6b0f58398147374f458f332be5a0bf1120eba3 -->
+
+## Durée des séquences de chaleur des cultures
+
+Activez la fonction avec `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` et un nom de culture dans les statistiques saisonnières, les risques, les comparaisons de périodes, leurs ensembles ou le pipeline. Le bloc saisonnier `crop_heat_spells` indique les plus longues séquences atteignant les seuils explicites de Tmax quotidienne, leurs dates et leur couverture. Lorsqu’un bloc est produit, des observations de Tmax incomplètes donnent des maxima définitifs égaux à `null` ; les contrôles de couverture en amont peuvent rejeter la demande ou omettre une saison vide. Les résumés moyennent les maxima saisonniers en conservant les positions saisonnières. Les comparaisons d’ensemble avec l’année focale observée conservent les indicateurs de chaleur. Les différences sont en jours ; les variations en pourcentage sont non définies (`null`) si la référence vaut zéro. Les comptes `NTx35`/`NTx40` sont inchangés. Aucun seuil universel par culture n’est fourni.
+
+[Durée des séquences de chaleur des cultures](crop_heat_workflow.fr.md).

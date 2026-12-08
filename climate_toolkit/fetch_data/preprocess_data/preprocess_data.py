@@ -43,7 +43,8 @@ def clean_climate_data(
     if sort_columns:
         cleaned_df = cleaned_df.sort_values(sort_columns).reset_index(drop=True)
 
-    numeric_columns = cleaned_df.select_dtypes(include=[np.number]).columns
+    numeric_columns = [c for c in cleaned_df.select_dtypes(include=[np.number]).columns
+                       if c != '_heat_tmax_c']
 
     if active_group_columns:
         grouped = cleaned_df.groupby(active_group_columns, group_keys=False, dropna=False)
@@ -187,7 +188,10 @@ def preprocess_transformed_data(
         if transformed_df.attrs.get("quality_control", {}).get("flagged_rows", 0):
             from ..direct_cloud import DataQualityError
             raise DataQualityError(f"{source}: invalid source values; inspect raw data")
-        return transformed_df.copy()
+        direct = transformed_df.copy()
+        if 'max_temperature' in direct:
+            direct['_heat_tmax_c'] = direct['max_temperature']
+        return direct
     if transformed_df.empty:
         if verbose:
             print("No data retrieved from source")
@@ -209,6 +213,10 @@ def preprocess_transformed_data(
         converted_df['mean_temperature'] = (
             converted_df['max_temperature'] + converted_df['min_temperature']
         ) / 2.0
+    if 'max_temperature' in converted_df and '_heat_tmax_c' not in converted_df:
+        # Preserve valid Celsius observations before legacy filling and rounding.
+        original = pd.to_numeric(converted_df['max_temperature'], errors='coerce')
+        converted_df['_heat_tmax_c'] = original.where(original.between(-50, 60))
     cleaned_df = clean_climate_data(converted_df, group_columns=group_columns)
     final_df = quality_control_checks(
         cleaned_df,
@@ -220,7 +228,7 @@ def preprocess_transformed_data(
     roundable_columns = [
         column
         for column in final_df.select_dtypes(include=[np.number]).columns
-        if column not in {"lat", "lon"}
+        if column not in {"lat", "lon", "_heat_tmax_c"}
     ]
     final_df[roundable_columns] = final_df[roundable_columns].round(2)
     return final_df

@@ -15,6 +15,14 @@ Modes:
 
 import os
 import sys
+from climate_toolkit.climatology.crop_heat_stress import (
+    resolve_crop_heat_profile,
+    summarize_crop_heat_spells,
+    aggregate_crop_heat_spells,
+    print_crop_heat_spells,
+    add_crop_heat_cli_argument,
+    load_crop_heat_thresholds_file,
+)
 import json
 import io
 import argparse
@@ -303,6 +311,9 @@ def _evaluate(crop: str, lat: float, lon: float,
         eto_seasons=eto_seasons,
         eto_detection_note=eto_detection_note,
     )
+    profile = resolve_crop_heat_profile(crop, w.get("crop_heat_thresholds"))
+    if profile is not None:
+        stats["crop_heat_spells"] = summarize_crop_heat_spells(df, w['start'], w['end'], profile)
     hazards = evaluate_hazard_metrics(stats, thresholds)
     methodology = build_water_balance_methodology(
         season_info,
@@ -366,6 +377,16 @@ def _avg_stats(rs: List[Dict]) -> Dict:
                 b: round(total / n_total, 2) for b, total in bucket_sums.items()
             }
         out['dry_spell_statistics'] = ds_out
+    by_model = {}
+    for result in rs:
+        heat = result.get("season_statistics", {}).get("crop_heat_spells")
+        if heat is not None:
+            by_model.setdefault(result.get("projection", {}).get("model"), []).append(heat)
+    heat = aggregate_crop_heat_spells(
+        [aggregate_crop_heat_spells(blocks) for blocks in by_model.values()], unit="models"
+    )
+    if heat is not None:
+        out["crop_heat_spells"] = heat
     return out
 
 def _aggregate_hazard_statuses(bucket: List[Dict], agg: Dict) -> Dict:
@@ -505,8 +526,10 @@ def _build_hazard_projection_task(
     soilsat: float,
     water_balance_window: str,
     suppress_child_stdout: bool,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     return {
+        "crop_heat_thresholds": crop_heat_thresholds,
         "crop": crop,
         "lat": lat,
         "lon": lon,
@@ -548,6 +571,7 @@ def _run_hazard_projection_task(task: Dict[str, Any]) -> Dict[str, Any]:
         for w in windows:
             window_payload = {
                 **w,
+                "crop_heat_thresholds": task.get("crop_heat_thresholds"),
                 "fixed_season": fixed_w is not None,
                 "water_balance_window": task["water_balance_window"],
             }
@@ -647,12 +671,15 @@ def calculate_ensemble(crop: str, lat: float, lon: float,
                        soilsat: float = DEFAULT_SOILSAT,
                        water_balance_window: str = FULL_WINDOW_WATER_BALANCE,
                        ensemble_policy: Optional[Dict[str, Any]] = None,
-                       model_workers: int = 1) -> Dict:
+                       model_workers: int = 1,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
+) -> Dict:
     water_balance_window = _normalize_water_balance_window_mode(water_balance_window)
     mode = 'fixed_season' if fixed_season else 'auto_detect'
     fixed_defs = _parse_fixed(fixed_season) if fixed_season else None
     fixed_w = (_expand_windows(start_year, end_year, fixed_defs)
                if fixed_defs else None)
+    resolve_crop_heat_profile(crop, crop_heat_thresholds)
     thresholds = resolve_thresholds(crop.capitalize(), custom_thresholds)
 
     print(f"\nNEX-GDDP ensemble: {crop} at ({lat:.4f}, {lon:.4f})  "
@@ -704,6 +731,7 @@ def calculate_ensemble(crop: str, lat: float, lon: float,
             soilsat=soilsat,
             water_balance_window=water_balance_window,
             suppress_child_stdout=effective_model_workers > 1,
+            **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         )
         for sc in scenarios
         for m in models
@@ -792,6 +820,7 @@ def calculate_ensemble(crop: str, lat: float, lon: float,
         for r in bucket:
             st = r.get('season_statistics', {})
             projections.append({
+                **({'crop_heat_spells': st['crop_heat_spells']} if 'crop_heat_spells' in st else {}),
                 'model':                  r['projection']['model'],
                 'scenario':               r['projection']['scenario'],
                 'total_precipitation_mm': st.get('total_precipitation_mm'),
@@ -1060,6 +1089,7 @@ def _print_block(a: Dict, crop: str, lat: float, lon: float,
         print(f"  {'Min Tmin':<32} {s.get('min_tmin_c', s.get('min_temperature_c', 0)):>15.2f}  deg C")
 
     # Hazard index counts (NTx35, NTx40, NDD, NDWS, NDWL0) -- ensemble means
+    print_crop_heat_spells(s.get("crop_heat_spells"))
     has_counts = any(k in s for k in ('mean_humidex', 'humidex_high_days', 'humidex_extreme_days', 'NTx35', 'NTx40', 'NDD', 'NDWS', 'NDWL0', 'WRSI'))
     if has_counts:
         print(f"\n  Hazard Index Counts  (ensemble means)")
@@ -1242,7 +1272,9 @@ def main() -> int:
                    help=("Parallel NEX-GDDP model workers for ensemble runs. "
                          "8=safe default, 12=heavier jobs, 16=aggressive upper practical setting. "
                          "Use 1 for serial deep debugging."))
+    add_crop_heat_cli_argument(p)
     args = p.parse_args()
+    crop_heat_thresholds = load_crop_heat_thresholds_file(args.crop_heat_thresholds_file)
 
     if args.list_models:
         print("Models:");    [print(f"  {m}") for m in MODELS]
@@ -1277,6 +1309,7 @@ def main() -> int:
         water_balance_window=args.water_balance_window,
         ensemble_policy=ensemble_policy,
         model_workers=args.model_workers,
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
     )
 
     if args.format == 'json':

@@ -24,6 +24,7 @@ async def compare_periods(request: ComparePeriodsRequest, settings=Depends(get_s
         focal_year = int(request.period2_from.split("-")[0])
 
         result = compare(
+            **({"crop_heat_thresholds": request.crop_heat_thresholds, "crop_name": request.crop_name} if request.crop_heat_thresholds is not None else {}),
             location=(request.lat, request.lon),
             baseline_start=baseline_start,
             baseline_end=baseline_end,
@@ -62,6 +63,7 @@ async def compare_ensemble_periods(request: EnsembleCompareRequest, settings=Dep
         from climate_toolkit.compare_periods.ensemble_periods import ensemble_compare
 
         result = ensemble_compare(
+            **({"crop_heat_thresholds": request.crop_heat_thresholds, "crop_name": request.crop_name} if request.crop_heat_thresholds is not None else {}),
             location=(request.lat, request.lon),
             baseline_start=request.baseline_start,
             baseline_end=request.baseline_end,

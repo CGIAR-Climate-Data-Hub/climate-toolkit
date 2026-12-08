@@ -1,7 +1,7 @@
 # Package Architecture Summary
 
 Status: current working summary  
-Updated: 2026-11-04
+Updated: 2026-12-03
 
 This file is intended to be current-state architecture reference for
 developers, reviewers, and coding agents. It should describe actual runtime
@@ -405,6 +405,13 @@ are per request, not a whole-workflow deadline.
 
 When changing cache layout, update this file and user docs.
 
+Custom-station CSV/JSON cache paths retain their file-hash, stage and date-window
+layout. Schema-2 manifests now record the full request identity (variables, units,
+coordinates and station metadata) and actual columns. Reuse requires matching
+identity and schema; legacy, mismatched or unreadable evidence is regenerated
+from the local source file. Partial-variable source files remain supported.
+This does not add concurrent-publication or content-checksum guarantees.
+
 ## Current design constraints
 
 ### Historical vs projection split
@@ -480,3 +487,75 @@ Update this file whenever any of these change:
 
 If change is local bugfix only, no update needed.
 
+
+## Seasonal crop heat-spell exposure (2026-12-02)
+
+`climatology/crop_heat_stress.py` owns the shared daily run-length reducer,
+explicit threshold-profile validation, metadata-safe aggregation and comparison.
+It does not fetch weather, resolve seasons, or calculate water balance. Existing
+hazards/statistics orchestration supplies inclusive resolved season bounds;
+`season_analysis` continues to own window detection. No stable top-level export,
+CLI entry point, provider route or dependency was added.
+
+The existing statistics, hazards, period comparisons, their ensemble workflows
+and `run_pipeline` accept optional `crop_heat_thresholds` (moderate/severe/extreme
+Celsius values plus optional reference). Crop names use the shared registry;
+its `heat_thresholds_supported` flag describes built-in profile availability,
+currently false for every crop. Explicit profiles work for registered crops in
+statistics; the full hazard workflow retains its existing crop/soil requirements.
+No universal crop injury thresholds are inferred from seasonal mean temperature
+bands or from hot-day-count severity classes.
+
+Seasonal results add `crop_heat_spells` only when requested. It holds nested
+profile, coverage and observed-run evidence plus flat `*_max_run_days` metrics.
+The operator is >=; thresholds are cumulative. Unknown/missing observations
+break runs and make definitive seasonal maxima null. Observed maxima on an
+incomplete series are lower bounds, not complete-season values. Ties retain the
+earliest observed run and the number of tied runs. Cross-year windows remain
+continuous; spin-up and neighboring seasons are excluded.
+
+Preprocessing now retains `_heat_tmax_c` as an additive internal observation
+column in preprocessed frames: normalized Celsius Tmax before legacy fill and
+rounding, with existing source QC applied. Standardized season frames and paired
+merges retain it. Station overrides recover unfilled transformed station Tmax
+and replace this evidence on exactly the days the station replaces temperature.
+An old filled frame without evidence is unverified, not silently certified.
+Provider cache schemas/keys remain unchanged: current preprocessing derives the
+column from cached source/transformed observations. Custom-station cache reuse
+uses the manifest checks described above. Missing transformed station Tmax stays
+unknown on replaced dates; unaffected dates retain gridded observation evidence.
+CSV exports of preprocessed
+frames may include it; it is not an extra source variable or a separate cache.
+
+Statistics LTM reducers, hazard baselines, period comparison reducers and model
+aggregators handle this block explicitly. Summary `*_max_run_days` fields mean
+means of seasonal maxima, identified by `aggregation`; the largest seasonal
+maximum lives separately in `largest_seasonal_run_days`. Metadata/dates are never
+averaged. Season slots and scenarios stay separate, and model means receive
+equal weight. Comparisons require identical profiles, keep nulls, and return a
+null percentage for zero baselines. Existing metrics and scores are unchanged.
+
+Singleton heat aggregates preserve an additive `season_number`; incompatible
+known identities are rejected before comparison or model aggregation. Several
+slots retain the `windows` structure. Missing identity remains unspecified for
+older/unavailable blocks. Profiles are copied across returned results.
+`coverage.requested` counts supplied season/model blocks, including supplied
+unavailable blocks, rather than calendar windows omitted upstream. Existing
+upstream empty-season omission and coverage rejection policies remain in force.
+
+Observed focal-year ensemble summaries use the shared seasonal reducer, retaining
+heat in `focal_vs_baseline` and `focal_vs_future` for fixed/automatic windows.
+Ensemble comparison fields remain explicit nulls when no models contribute;
+`model_spread` records each value's contributor count, including zero. Restoring
+an ensemble mean for focal comparison preserves those counts by duration metric.
+`pct_ensemble_mean` averages valid within-model percentages, excluding zero
+baselines; it is not the percentage change between ensemble means.
+
+Python/CLI and source-tree HTTP/form adapters share configuration and validation.
+JSON preserves evidence; pipeline headlines include enabled last-season values.
+Period ensemble HTML/CSV supports seasonal heat metrics and threshold context.
+Web results show days and percentage units separately, explicit unavailable
+values, nested comparison coverage and metric-specific model contributions.
+The heat results template escapes user-supplied profile/reference text.
+See [crop heat workflow](../docs/crop_heat_workflow.md) (EN/FR/ES) and the
+[narrow design/evidence note](issues/issue_crop_heat_spells.md).

@@ -665,7 +665,10 @@ Caché de archivos propios:
 
 - el programa calcula una huella a partir de la ruta, el tamaño y la fecha de modificación del archivo fuente
 - cada archivo propio tiene un directorio de caché independiente
-- se reutilizan los resultados CSV y JSON para la misma etapa y el mismo período salvo que se active `--refresh-cache`
+- los resultados CSV y JSON de una etapa y período se reutilizan solo si el manifiesto versionado coincide con las variables solicitadas, unidades, coordenadas y metadatos de estación, y las columnas de caché coinciden con el esquema registrado
+- las entradas antiguas, incompatibles o ilegibles se regeneran desde el archivo local original; la estructura de directorios y los nombres de archivo no cambian
+- un archivo con solo algunas variables solicitadas sigue siendo válido; las comprobaciones de esquema usan las variables realmente disponibles
+- `--refresh-cache` sigue forzando la regeneración
 
 Efecto de `--refresh-cache`:
 
@@ -791,4 +794,4 @@ climate-toolkit-stats \
 - `analysis/weather_station_data_access_research_2026-06-15.md`
 - `analysis/issues/weather_station_compare_window_guidance.md`
 
-<!-- source-sha256: 374c8189a723978a1a7c88aa0c12489d902f733829e4916283448145806a0217 -->
+<!-- source-sha256: 02f62f276d4c1b5e3a64ee9ed1a0a1919736f0167ad91d59e521e630bf2af60d -->

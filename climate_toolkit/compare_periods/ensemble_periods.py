@@ -18,6 +18,15 @@ three season-summary comparisons (period concepts: historical=baseline LTM, futu
     focal vs future LTM          -> focal_vs_future      (Δ = focal − future_ltm)
 """
 import sys
+from climate_toolkit.climatology.crop_heat_stress import (
+    aggregate_crop_heat_spells,
+    compare_crop_heat_spells,
+    print_crop_heat_spells,
+    add_crop_heat_cli_argument,
+    load_crop_heat_thresholds_file,
+    _compatible_season_number,
+)
+from copy import deepcopy
 import os
 import math
 import json
@@ -401,6 +410,7 @@ def _build_compare_one_model_task(
     spi_ref_start: Optional[str],
     spi_ref_end: Optional[str],
     suppress_child_stdout: bool,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     return {
         "location": location,
@@ -411,6 +421,7 @@ def _build_compare_one_model_task(
         "fixed_season": fixed_season,
         "model": model,
         "scenario": scenario,
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "crop_name": crop_name,
         "livestock_type": livestock_type,
         "livestock_climate_profile": livestock_climate_profile,
@@ -767,6 +778,9 @@ def _diff_value_2level(a: Dict[str, Dict[str, Any]],
     """Diff two {outer: {inner: number}} blocks into {outer: {inner: {a_lbl, b_lbl, diff, pct}}}."""
     out: Dict[str, Any] = {}
     for outer, a_inner in (a or {}).items():
+        if outer == "crop_heat_spells":
+            out[outer] = compare_crop_heat_spells(a_inner, (b or {}).get(outer, {}), a_lbl, b_lbl)
+            continue
         b_inner = (b or {}).get(outer)
         if not (isinstance(a_inner, dict) and isinstance(b_inner, dict)):
             continue
@@ -791,10 +805,35 @@ def _future_ltm_from_agg(agg: Dict[str, Any],
     for outer, inner_dict in (agg or {}).items():
         if not isinstance(inner_dict, dict):
             continue
+        if outer == 'crop_heat_spells' and inner_dict.get('windows'):
+            out[outer] = {
+                'profile': deepcopy(inner_dict.get('profile')), 'aggregation': 'by_season_slot',
+                'windows': [{**_future_ltm_from_agg(
+                    {'crop_heat_spells': w}, mean_key)['crop_heat_spells'],
+                    'season_number': w['season_number']} for w in inner_dict['windows']],
+            }
+            continue
         block: Dict[str, float] = {}
         for inner, vals in inner_dict.items():
             if isinstance(vals, dict) and _is_num(vals.get(mean_key)):
                 block[inner] = float(vals[mean_key])
+        if outer == 'crop_heat_spells':
+            metric_key = mean_key.removesuffix('_ensemble_mean')
+            block.update(
+                **_compatible_season_number([inner_dict]),
+                profile=deepcopy(inner_dict.get('profile')),
+                aggregation='mean_of_model_seasonal_means',
+                coverage={
+                    'unit': 'models',
+                    'requested': (inner_dict.get('coverage') or {}).get('models_requested'),
+                    'contributing': {
+                        key: (inner_dict.get(key, {}).get('model_spread', {}).get(metric_key, {}).get('n', 0))
+                        for key in ('moderate_max_run_days', 'severe_max_run_days', 'extreme_max_run_days')
+                    },
+                },
+            )
+            for key in ('moderate_max_run_days', 'severe_max_run_days', 'extreme_max_run_days'):
+                block.setdefault(key, None)
         if block:
             out[outer] = block
     return out
@@ -819,7 +858,9 @@ def _build_focal_summary(location:     Tuple[float, float],
                           spi_scale_months: Optional[int] = None,
                           spi_fit: str = "ub-pwm",
                           spi_ref_start: Optional[str] = None,
-                          spi_ref_end: Optional[str] = None) -> Dict[str, Any]:
+                          spi_ref_end: Optional[str] = None,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """Fetch one observed year and reduce it to comparable season-summary values."""
     fs_kw = {"fixed_season": fixed_season} if fixed_season else {}
     paired_kw = {}
@@ -828,6 +869,7 @@ def _build_focal_summary(location:     Tuple[float, float],
     if temp_source:
         paired_kw["temp_source"] = temp_source
     calendar_kw = {
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "crop_name": crop_name,
         "livestock_type": livestock_type,
         "livestock_climate_profile": livestock_climate_profile,
@@ -864,15 +906,11 @@ def _build_focal_summary(location:     Tuple[float, float],
             grp.setdefault(s.get("season_number", 1), []).append(s)
         windows = []
         for sn in sorted(grp):
-            agg = _agg_seasons(grp[sn])
-            block = {c: agg[c] for c in ("precipitation", "temperature", "water_balance", "vpd", "livestock_heat_stress")
-                     if isinstance(agg.get(c), dict)}
+            block = _season_block(grp[sn])
             windows.append({"season_number": sn, "block": block})
         season_summary: Dict[str, Any] = {"windows": windows}
     else:
-        agg = _agg_seasons(seasons)
-        block = {c: agg[c] for c in ("precipitation", "temperature", "water_balance", "vpd", "livestock_heat_stress")
-                 if isinstance(agg.get(c), dict)}
+        block = _season_block(seasons)
         season_summary = {"block": block}
     season_summary = _merge_seasonal_spei_into_summary(
         season_summary,
@@ -885,6 +923,7 @@ def _build_focal_summary(location:     Tuple[float, float],
         "source":       focal_source,
         "precip_source": precip_source,
         "temp_source": temp_source,
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "crop_name": crop_name,
         "calendar_source": calendar_source,
         "calendar_system": calendar_system,
@@ -906,7 +945,7 @@ def _build_focal_summary(location:     Tuple[float, float],
 def _season_block(seasons: List[Dict]) -> Dict[str, Any]:
     """Reduce a list of season rows to {cat: {metric: number}} for the comparable cats."""
     agg = _agg_seasons(seasons)
-    return {c: agg[c] for c in ("precipitation", "temperature", "water_balance", "vpd", "livestock_heat_stress")
+    return {c: agg[c] for c in ("precipitation", "temperature", "water_balance", "vpd", "livestock_heat_stress", "crop_heat_spells")
             if isinstance(agg.get(c), dict)}
 
 def _mean_2level(maps: List[Dict[str, Dict[str, Any]]], round_n: int = 2) -> Dict[str, Any]:
@@ -914,13 +953,18 @@ def _mean_2level(maps: List[Dict[str, Dict[str, Any]]], round_n: int = 2) -> Dic
     pool: Dict[str, Dict[str, List[float]]] = {}
     for m in maps:
         for outer, inner in (m or {}).items():
-            if not isinstance(inner, dict):
+            if outer == "crop_heat_spells" or not isinstance(inner, dict):
                 continue
             for k, v in inner.items():
                 if _is_num(v):
                     pool.setdefault(outer, {}).setdefault(k, []).append(float(v))
-    return {o: {k: round(sum(vs) / len(vs), round_n) for k, vs in inner.items() if vs}
+    result = {o: {k: round(sum(vs) / len(vs), round_n) for k, vs in inner.items() if vs}
             for o, inner in pool.items()}
+
+    heat = aggregate_crop_heat_spells([m.get("crop_heat_spells") for m in maps if m], unit="models")
+    if heat is not None:
+        result["crop_heat_spells"] = heat
+    return result
 
 
 def _aggregate_methodology_side(summaries: List[Optional[Dict[str, Any]]]) -> Optional[Dict[str, Any]]:
@@ -1013,7 +1057,9 @@ def _build_focal_summary_nexgddp(location:     Tuple[float, float],
                                  spi_scale_months: Optional[int] = None,
                                  spi_fit: str = "ub-pwm",
                                  spi_ref_start: Optional[str] = None,
-                                 spi_ref_end: Optional[str] = None) -> Optional[Dict[str, Any]]:
+                                 spi_ref_end: Optional[str] = None,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
     """
     Build a single-year focal summary from the NEX-GDDP ensemble itself (mean across models), so the focal/baseline/future comparison is entirely NEX-GDDP-sourced.
     Scenario-dependent (the focal year inherits the same scenario as the LTMs).
@@ -1022,6 +1068,7 @@ def _build_focal_summary_nexgddp(location:     Tuple[float, float],
     active, _ = _resolve_models_and_policy(location, models, exclude_models, policy_profile=policy_profile)
     fs_kw  = {"fixed_season": fixed_season} if fixed_season else {}
     calendar_kw = {
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "crop_name": crop_name,
         "livestock_type": livestock_type,
         "livestock_climate_profile": livestock_climate_profile,
@@ -1120,6 +1167,7 @@ def _build_focal_summary_nexgddp(location:     Tuple[float, float],
     return {
         "focal_year":  focal_year,
         "source":      f"nex_gddp ensemble ({len(overalls)} models, {canon})",
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "crop_name": crop_name,
         "calendar_source": calendar_source,
         "calendar_system": calendar_system,
@@ -1401,6 +1449,7 @@ def _compare_one_model(
     spi_fit: str = "ub-pwm",
     spi_ref_start: Optional[str] = None,
     spi_ref_end: Optional[str] = None,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Same logic as periods.compare(), but pinned to source='nex_gddp'. Baseline
@@ -1419,6 +1468,7 @@ def _compare_one_model(
     drop_temp = "nex_gddp" in PRECIP_ONLY  # NEX-GDDP carries tas, so False
     fs_kw     = {"fixed_season": fixed_season} if fixed_season else {}
     calendar_kw = {
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "crop_name": crop_name,
         "calendar_source": calendar_source,
         "calendar_system": calendar_system,
@@ -1677,6 +1727,8 @@ def _aggregate_2level(per_model: List[Dict[str, Dict[str, Dict[str, Any]]]],
             if not isinstance(inner_dict, dict):
                 continue
             for inner, vals in inner_dict.items():
+                if outer == "crop_heat_spells" and inner not in ("moderate_max_run_days", "severe_max_run_days", "extreme_max_run_days"):
+                    continue
                 if not isinstance(vals, dict):
                     continue
                 slot = pool.setdefault(outer, {}).setdefault(inner, {})
@@ -1696,6 +1748,38 @@ def _aggregate_2level(per_model: List[Dict[str, Dict[str, Dict[str, Any]]]],
                 for k, vs in vecs.items() if vs
             }
             out[outer][inner] = entry
+    heat_blocks = [d["crop_heat_spells"] for d in per_model if d and "crop_heat_spells" in d]
+    if heat_blocks:
+        if any(b.get("windows") for b in heat_blocks):
+            if not all(b.get("windows") for b in heat_blocks):
+                raise ValueError("Crop heat season-slot layouts differ across models.")
+            slots = sorted({w['season_number'] for b in heat_blocks for w in b['windows']})
+            out['crop_heat_spells'] = {
+                'profile': deepcopy(heat_blocks[0].get('profile')), 'aggregation': 'by_season_slot',
+                'windows': [{**_aggregate_2level([
+                    {'crop_heat_spells': w} for b in heat_blocks for w in b['windows']
+                    if w['season_number'] == sn
+                ], round_n)['crop_heat_spells'], 'season_number': sn} for sn in slots],
+            }
+            return out
+        profiles = [b.get("profile") for b in heat_blocks]
+        if any(profile != profiles[0] for profile in profiles[1:]):
+            raise ValueError("Cannot combine different crop heat profiles across models.")
+        # Keep unavailable fields visible, including percentages with no nonzero
+        # baseline contributors. Numeric aggregation above still excludes nulls.
+        for metric in ('moderate_max_run_days', 'severe_max_run_days', 'extreme_max_run_days'):
+            entry = out.setdefault('crop_heat_spells', {}).setdefault(metric, {})
+            spread = entry.setdefault('model_spread', {})
+            for heat in heat_blocks:
+                for key, value in heat.get(metric, {}).items():
+                    if value is None or _is_num(value):
+                        entry.setdefault(f'{key}_ensemble_mean', None)
+                        spread.setdefault(key, _spread([]))
+        out.setdefault("crop_heat_spells", {}).update(
+            **_compatible_season_number(heat_blocks),
+            profile=deepcopy(profiles[0]), aggregation="ensemble_of_paired_model_differences",
+            coverage={"models_requested": len(per_model), "models_with_blocks": len(heat_blocks)},
+        )
     return out
 
 
@@ -1968,6 +2052,7 @@ def ensemble_compare(
     spi_fit: str = "ub-pwm",
     spi_ref_start: Optional[str] = None,
     spi_ref_end: Optional[str] = None,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Run the future-period-vs-baseline-period comparison once per NEX-GDDP model, then average across models.
@@ -2085,6 +2170,7 @@ def ensemble_compare(
             spi_ref_start=spi_ref_start,
             spi_ref_end=spi_ref_end,
             suppress_child_stdout=requested_model_workers > 1,
+            **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         )
         for model in active
     ]
@@ -2187,6 +2273,9 @@ def _print_2level(agg: Dict[str, Any],
                "focal": "future_ltm", "baseline": "baseline_ltm"}
     rows = []
     for outer, inner_dict in agg.items():
+        if outer == "crop_heat_spells":
+            print_crop_heat_spells(inner_dict)
+            continue
         for inner, vals in inner_dict.items():
             row = {outer_label: outer, inner_label: inner}
             spread = vals.get("model_spread") or {}
@@ -2227,6 +2316,9 @@ def _print_diff_block(diff: Dict[str, Any],
         return
     rows = []
     for outer, inner_dict in diff.items():
+        if outer == "crop_heat_spells":
+            print_crop_heat_spells(inner_dict)
+            continue
         for inner, vals in inner_dict.items():
             row = {outer_label: outer, inner_label: inner}
             for k, v in vals.items():
@@ -2684,7 +2776,9 @@ def main() -> int:
     p.add_argument("--quiet",          action="store_true")
     p.add_argument("--verbose",        action="store_true",
                    help="Show detailed per-year season diagnostics and full per-model report.")
+    add_crop_heat_cli_argument(p)
     args = p.parse_args()
+    crop_heat_thresholds = load_crop_heat_thresholds_file(args.crop_heat_thresholds_file)
     if (args.output and args.uncertainty_html
             and os.path.realpath(args.output) == os.path.realpath(args.uncertainty_html)):
         p.error("--output and --uncertainty-html need separate files.")
@@ -2762,6 +2856,7 @@ def main() -> int:
             spi_ref_start=args.spi_ref_start,
             spi_ref_end=args.spi_ref_end,
             diagnostic_verbose=args.verbose,
+            **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         )
         focal_prefetch_seconds = perf_counter() - focal_started
         if (isinstance(focal_summary, dict)
@@ -2814,6 +2909,7 @@ def main() -> int:
                 spi_fit=args.spi_fit,
                 spi_ref_start=args.spi_ref_start,
                 spi_ref_end=args.spi_ref_end,
+                **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
             )
         result = ensemble_compare(
             location=(lat, lon),
@@ -2844,6 +2940,7 @@ def main() -> int:
             spi_fit=args.spi_fit,
             spi_ref_start=args.spi_ref_start,
             spi_ref_end=args.spi_ref_end,
+            **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         )
         all_results[scenario] = result
         try:

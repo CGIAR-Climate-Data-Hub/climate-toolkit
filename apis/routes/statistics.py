@@ -25,6 +25,7 @@ async def analyze_climate_statistics(request: StatisticsRequest, settings=Depend
         end_year = int(request.date_to.split("-")[0])
 
         result = analyze_stats(
+            **({"crop_heat_thresholds": request.crop_heat_thresholds, "crop_name": request.crop_name} if request.crop_heat_thresholds is not None else {}),
             location_coord=(request.lat, request.lon),
             start_year=start_year,
             end_year=end_year,
@@ -67,6 +68,7 @@ async def analyze_ensemble_statistics(request: EnsembleStatisticsRequest, settin
         )
 
         result = analyze_ensemble_nex_gddp(
+            **({"crop_heat_thresholds": request.crop_heat_thresholds, "crop_name": request.crop_name} if request.crop_heat_thresholds is not None else {}),
             location_coord=(request.lat, request.lon),
             start_year=request.start_year,
             end_year=request.end_year,

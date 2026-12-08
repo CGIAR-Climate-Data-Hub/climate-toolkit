@@ -358,7 +358,7 @@ def get_climate_data(
     result['tmax']   = df.get('max_temperature')
     result['tmin']   = df.get('min_temperature')
     result['precip'] = df.get('precipitation')
-    for column in ('humidity', 'solar_radiation', 'wind_speed', 'soil_moisture'):
+    for column in ('humidity', 'solar_radiation', 'wind_speed', 'soil_moisture', '_heat_tmax_c'):
         if column in df.columns:
             result[column] = df[column]
     result.attrs.update(df.attrs)

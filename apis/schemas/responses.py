@@ -1,5 +1,5 @@
 from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 StatusType = Literal["REQUEST_SUCCESSFUL", "REQUEST_UNSUCCESSFUL", "SERVICE_UNREACHABLE"]
@@ -32,7 +32,20 @@ class DataFetchRequest(BaseModel):
     format: Literal["csv", "json"] = Field(default="json", description="Output format")
 
 
-class StatisticsRequest(BaseModel):
+class CropHeatRequest(BaseModel):
+    crop_name: Optional[str] = Field(default=None, description="Crop for explicit heat thresholds")
+    crop_heat_thresholds: Optional[dict] = Field(
+        default=None, description="Daily Tmax thresholds in Celsius: moderate, severe, extreme; optional reference"
+    )
+
+    @model_validator(mode="after")
+    def validate_crop_heat(self):
+        from climate_toolkit.climatology.crop_heat_stress import resolve_crop_heat_profile
+        resolve_crop_heat_profile(getattr(self, "crop", None) or self.crop_name, self.crop_heat_thresholds)
+        return self
+
+
+class StatisticsRequest(CropHeatRequest):
     lat: float = Field(ge=-90, le=90, description="Latitude in decimal degrees")
     lon: float = Field(ge=-180, le=180, description="Longitude in decimal degrees")
     date_from: str = Field(description="Start date in YYYY-MM-DD format")
@@ -45,7 +58,7 @@ class StatisticsRequest(BaseModel):
     scenario: Optional[str] = Field(default=None, description="Emissions scenario (for NEX-GDDP)")
 
 
-class HazardsRequest(BaseModel):
+class HazardsRequest(CropHeatRequest):
     lat: float = Field(ge=-90, le=90, description="Latitude in decimal degrees")
     lon: float = Field(ge=-180, le=180, description="Longitude in decimal degrees")
     date_from: str = Field(description="Start date in YYYY-MM-DD format")
@@ -60,7 +73,7 @@ class HazardsRequest(BaseModel):
     scenario: Optional[str] = Field(default=None, description="Emissions scenario (for NEX-GDDP)")
 
 
-class EnsembleHazardsRequest(BaseModel):
+class EnsembleHazardsRequest(CropHeatRequest):
     lat: float = Field(ge=-90, le=90, description="Latitude in decimal degrees")
     lon: float = Field(ge=-180, le=180, description="Longitude in decimal degrees")
     crop: str = Field(description="Crop type (e.g., Maize, Beans, Millet)")
@@ -82,7 +95,7 @@ class EnsembleClimatologyRequest(BaseModel):
     workers: int = Field(default=0, description="Parallel fetch workers; 0 = auto")
 
 
-class EnsembleStatisticsRequest(BaseModel):
+class EnsembleStatisticsRequest(CropHeatRequest):
     lat: float = Field(ge=-90, le=90, description="Latitude in decimal degrees")
     lon: float = Field(ge=-180, le=180, description="Longitude in decimal degrees")
     start_year: int = Field(description="Start year")
@@ -93,7 +106,7 @@ class EnsembleStatisticsRequest(BaseModel):
     workers: int = Field(default=0, description="Parallel fetch workers; 0 = auto")
 
 
-class EnsembleCompareRequest(BaseModel):
+class EnsembleCompareRequest(CropHeatRequest):
     lat: float = Field(ge=-90, le=90, description="Latitude in decimal degrees")
     lon: float = Field(ge=-180, le=180, description="Longitude in decimal degrees")
     baseline_start: int = Field(description="Baseline period start year")
@@ -106,7 +119,7 @@ class EnsembleCompareRequest(BaseModel):
     workers: int = Field(default=0, description="Parallel fetch workers; 0 = auto")
 
 
-class ComparePeriodsRequest(BaseModel):
+class ComparePeriodsRequest(CropHeatRequest):
     lat: float = Field(ge=-90, le=90, description="Latitude in decimal degrees")
     lon: float = Field(ge=-180, le=180, description="Longitude in decimal degrees")
     source: str = Field(description="Data source key")

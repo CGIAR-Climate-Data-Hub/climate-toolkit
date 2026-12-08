@@ -1,3 +1,4 @@
+<!-- source-sha256: 82695ff1fc23fedaecd8df0d36bf10368d1db4459d4dc323c97eef23780f746d -->
 # Análisis {#analysis}
 
 ## Estadísticas climáticas {#climate-statistics}
@@ -30,4 +31,9 @@ Referencia detallada generada a partir de la documentación de Python (en inglé
 
 ::: climate_toolkit.compare_periods.periods.compare
 
-<!-- source-sha256: 90adf66004980a6a2d2550ccc969e75fc6d986f940a565da49b76ac87d5ff1d0 -->
+
+## Duración de rachas de calor de cultivos
+
+Active la función con `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` y un nombre de cultivo en estadísticas estacionales, riesgos, comparaciones de períodos, sus conjuntos o el pipeline. El bloque estacional `crop_heat_spells` indica las rachas más largas que alcanzan los umbrales explícitos de Tmax diaria, sus fechas y cobertura. Cuando se produce un bloque, las observaciones incompletas de Tmax dan máximos definitivos iguales a `null`; las comprobaciones previas de cobertura pueden rechazar la solicitud u omitir una temporada vacía. Los resúmenes promedian máximos estacionales y conservan las posiciones estacionales. Las comparaciones de conjuntos con el año focal observado conservan los indicadores de calor. Las diferencias se expresan en días; los cambios porcentuales no están definidos (`null`) cuando la referencia vale cero. Los conteos `NTx35`/`NTx40` no cambian. No se proporcionan umbrales universales por cultivo.
+
+[Duración de rachas de calor de cultivos](../crop_heat_workflow.es.md).

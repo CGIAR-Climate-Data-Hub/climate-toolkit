@@ -1,3 +1,4 @@
+<!-- source-sha256: eac5dd213a6f48aefa7caf81ee952ffa9ff4f9b119aacec5b0ad669a2f64d7f3 -->
 # Usar climate-toolkit en un proyecto de Python {#using-climate-toolkit-as-a-python-package}
 
 Esta guía explica cómo instalar `climate_toolkit` y usarlo como biblioteca en su propio código de Python. Todos los ejemplos sin credenciales se ejecutaron con el paquete y la API reales.
@@ -444,4 +445,9 @@ uv run climate-toolkit gee-check
 - Los enlaces del archivo `pyproject.toml` y del README del proyecto llevan a la referencia de la API y a las páginas de conjuntos de datos.
 - Use `uv run climate-toolkit --help` para ver los subcomandos equivalentes.
 
-<!-- source-sha256: c81558de9ebbcd67f883a554df344ae2d19a2c5f625241968c626a68d817e9e7 -->
+
+## Duración de rachas de calor de cultivos
+
+Active la función con `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` y un nombre de cultivo en estadísticas estacionales, riesgos, comparaciones de períodos, sus conjuntos o el pipeline. El bloque estacional `crop_heat_spells` indica las rachas más largas que alcanzan los umbrales explícitos de Tmax diaria, sus fechas y cobertura. Cuando se produce un bloque, las observaciones incompletas de Tmax dan máximos definitivos iguales a `null`; las comprobaciones previas de cobertura pueden rechazar la solicitud u omitir una temporada vacía. Los resúmenes promedian máximos estacionales y conservan las posiciones estacionales. Las comparaciones de conjuntos con el año focal observado conservan los indicadores de calor. Las diferencias se expresan en días; los cambios porcentuales no están definidos (`null`) cuando la referencia vale cero. Los conteos `NTx35`/`NTx40` no cambian. No se proporcionan umbrales universales por cultivo.
+
+[Duración de rachas de calor de cultivos](crop_heat_workflow.es.md).

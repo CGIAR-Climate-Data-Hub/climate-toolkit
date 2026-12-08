@@ -24,6 +24,12 @@ ltm_season_summary, annual_summary, coverage_warning, analysis_date, methodology
 per_model_ltm.
 """
 import sys
+from climate_toolkit.climatology.crop_heat_stress import (
+    resolve_crop_heat_profile,
+    aggregate_crop_heat_spells,
+    add_crop_heat_cli_argument,
+    load_crop_heat_thresholds_file,
+)
 import json
 import argparse
 import io
@@ -88,8 +94,11 @@ def _build_ensemble_model_task(
     extra_months: int,
     suppress_child_stdout: bool,
     ee_project_id: Optional[str],
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
+    crop_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     return {
+        **({"crop_heat_thresholds": crop_heat_thresholds, "crop_name": crop_name} if crop_heat_thresholds is not None else {}),
         "location_coord": location_coord,
         "start_year": start_year,
         "end_year": end_year,
@@ -254,6 +263,9 @@ def _ensemble_seasons(per_model_seasons: List[List[Dict[str, Any]]]
                  'Std':      _avg(mets.get('Std',  []), 3)}
                 for var, mets in raw_pool.items()
             ]
+        heat = aggregate_crop_heat_spells([b.get("crop_heat_spells") for b in bucket], unit="models")
+        if heat is not None:
+            entry["crop_heat_spells"] = heat
         out.append(entry)
     return out
 
@@ -348,6 +360,9 @@ def _ensemble_average_per_model_ltms(per_model_ltms: List[Dict[str, Any]]
                  'Std':      _avg(mets.get('Std',  []), 3)}
                 for var, mets in raw_pool.items()
             ]
+        heat = aggregate_crop_heat_spells([w.get("crop_heat_spells") for w in bucket], unit="models")
+        if heat is not None:
+            agg["crop_heat_spells"] = heat
         windows.append(agg)
 
     return {'mode': mode, 'windows': windows}
@@ -451,12 +466,18 @@ def analyze_ensemble_nex_gddp(
     verbose:        bool = True,
     model_workers:  int = 1,
     ee_project_id:  Optional[str] = None,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
+    crop_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Future LTM via NEX-GDDP CMIP6 ensemble.
     Delegates each per-model run to statistics.analyze_climate_statistics() with source='nex_gddp', then ensemble-averages the per-model season /
     LTM / annual outputs. Default model set is the 16 CMIP6 models in NEX_GDDP_MODELS; pass `models` to subset or `exclude_models` to drop.
     """
+    try:
+        resolve_crop_heat_profile(crop_name, crop_heat_thresholds)
+    except ValueError as exc:
+        return {'error': str(exc)}
     canon = _normalize_scenario(scenario)
     if not canon:
         return {'error': (f"scenario '{scenario}' not recognised. "
@@ -534,6 +555,8 @@ def analyze_ensemble_nex_gddp(
             extra_months=extra_months,
             suppress_child_stdout=effective_model_workers > 1,
             ee_project_id=ee_project_id,
+            **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
+            **({"crop_name": crop_name} if crop_name is not None else {}),
         )
         for model in active
     ]
@@ -678,6 +701,7 @@ def analyze_ensemble_nex_gddp(
         'season_statistics':  season_statistics,
         'ltm_season_summary': ltm_summary,
         'per_model_ltm':      per_model_ltm_by_name,
+        **({'per_model_crop_heat_seasons': {m: r.get('season_statistics', []) for m, r in per_model_results}} if crop_heat_thresholds is not None else {}),
         'annual_summary':     annual_summary,
         'season_detection':   season_detection,
         'coverage_warning':   coverage_warning,
@@ -944,7 +968,10 @@ def main() -> int:
                    help="Optional Earth Engine / GCP project ID for NEX-GDDP access.")
     p.add_argument("--quiet",      action='store_true',
                    help='Suppress per-model progress prints')
+    p.add_argument("--crop", default=None, help="Crop name for explicit crop heat thresholds")
+    add_crop_heat_cli_argument(p)
     args = p.parse_args()
+    crop_heat_thresholds = load_crop_heat_thresholds_file(args.crop_heat_thresholds_file)
 
     try:
         lat, lon = (float(x) for x in
@@ -992,6 +1019,8 @@ def main() -> int:
             verbose=not args.quiet,
             model_workers=args.model_workers,
             ee_project_id=args.project_id,
+                     **({"crop_name": args.crop} if args.crop is not None else {}),
+            **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         )
         all_results[scenario] = result
 

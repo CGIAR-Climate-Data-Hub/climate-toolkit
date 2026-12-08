@@ -12,6 +12,15 @@ Dependencies: pandas, season_analysis.seasons module
 """
 
 import sys
+from climate_toolkit.climatology.crop_heat_stress import (
+    resolve_crop_heat_profile,
+    summarize_crop_heat_spells,
+    aggregate_crop_heat_spells,
+    compare_crop_heat_spells,
+    print_crop_heat_spells,
+    add_crop_heat_cli_argument,
+    load_crop_heat_thresholds_file,
+)
 import os
 import logging
 import shutil
@@ -1920,6 +1929,9 @@ def compute_ltm_baseline(
             vals = [s[k] for s in stats_list if k in s and s[k] is not None]
             if vals:
                 agg[k] = round(sum(vals) / len(vals), 2)
+        heat = aggregate_crop_heat_spells([s.get("crop_heat_spells") for s in stats_list])
+        if heat is not None:
+            agg["crop_heat_spells"] = heat
         ds_agg = _avg_dry_spell_stats(stats_list)
         if ds_agg:
             agg['dry_spell_statistics'] = ds_agg
@@ -2010,6 +2022,10 @@ def build_actual_vs_ltm_comparisons(
             'total_seasons_per_year': season_info.get('total_seasons_per_year', 1),
             'metrics': metric_rows,
             'hazard_status_comparison': hazard_status_comparison,
+            **({'crop_heat_spells': compare_crop_heat_spells(
+                actual_stats.get('crop_heat_spells', {}),
+                baseline_stats.get('crop_heat_spells', {}), 'actual', 'baseline_ltm',
+            )} if actual_stats.get('crop_heat_spells') or baseline_stats.get('crop_heat_spells') else {}),
         })
     return out
 # Main hazard calculation
@@ -2040,6 +2056,7 @@ def calculate_hazards(
     livestock_elevation_override_m: Optional[float] = None,
     ee_project_id: Optional[str] = None,
     workers: int = 1,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Assess growing-season climate hazards for a crop at a point location.
 
@@ -2111,6 +2128,10 @@ def calculate_hazards(
         work) and otherwise to the source default (``'ssp245'``). A window that
         crosses 2015 needs an explicit scenario, since no single NEX-GDDP
         scenario spans the historical/SSP boundary. Default None.
+    crop_heat_thresholds : dict, optional
+        Explicit moderate/severe/extreme daily Tmax thresholds (Celsius) and
+        optional reference. Adds seasonal crop_heat_spells independently of
+        custom_thresholds. Incomplete seasons have null definitive maxima.
     custom_thresholds : dict, optional
         Per-metric threshold overrides merged over the built-in crop and
         hazard-index thresholds. Shape ``{metric: {band: (low, high)}}``,
@@ -2274,6 +2295,7 @@ def calculate_hazards(
             'available_crops': threshold_supported_crop_names(),
         }
     try:
+        crop_heat_profile = resolve_crop_heat_profile(crop_name, crop_heat_thresholds)
         thi_profile = resolve_thi_profile(
             livestock_type=livestock_type,
             climate_profile=livestock_climate_profile,
@@ -2660,6 +2682,11 @@ def calculate_hazards(
             eto_seasons=entry.get("eto_seasons"),
             eto_detection_note=entry.get("eto_detection_note"),
         )
+        if crop_heat_profile is not None:
+            stats["crop_heat_spells"] = summarize_crop_heat_spells(
+                entry['df'], entry['season_info']['onset_date'],
+                entry['season_info']['cessation_date'], crop_heat_profile,
+            )
         methodology = build_water_balance_methodology(
             entry['season_info'],
             soil_parameters,
@@ -2789,6 +2816,7 @@ def _print_ltm_block(ltm: Dict[str, Any]) -> None:
             print(f"  {'Min Tmin':<32} {s.get('min_tmin_c', s.get('min_temperature_c', 0)):>15.2f}  deg C")
 
         # New hazard counts
+        print_crop_heat_spells(s.get("crop_heat_spells"))
         has_counts = any(k in s for k in ('mean_humidex', 'humidex_high_days', 'humidex_extreme_days', 'mean_thi', 'thi_stress_days', 'NTx35', 'NTx40', 'NDWS', 'NDWL0', 'WRSI'))
         if has_counts:
             print(f"\n  Hazard Indices (LTM means)")
@@ -2877,6 +2905,7 @@ def _print_actual_vs_ltm_comparisons(comparisons: List[Dict[str, Any]]) -> None:
                 'Δ%': f"{metric['pct']:+.2f}%",
                 'unit': metric['unit'],
             })
+        print_crop_heat_spells(cmp_block.get('crop_heat_spells'))
         if rows:
             for line in _compact_display_frame(pd.DataFrame(rows)).to_string(index=False).splitlines():
                 print(f"  {line}")
@@ -2996,6 +3025,7 @@ def print_hazard_results(result: Dict[str, Any]) -> None:
         print(f"  {'Max Tmax (Maximum Recorded)':<32} {stats['max_temperature_c']:>15.2f}  deg C")
         print(f"  {'Min Tmin (Minimum Recorded)':<32} {stats['min_temperature_c']:>15.2f}  deg C")
 
+    print_crop_heat_spells(stats.get("crop_heat_spells"))
     # Hazard index counts (NTx35, NTx40, NDD, NDWS, NDWL0)
     has_counts = any(k in stats for k in ('mean_humidex', 'humidex_high_days', 'humidex_extreme_days', 'mean_thi', 'thi_stress_days', 'NTx35', 'NTx40', 'NDWS', 'NDWL0', 'WRSI'))
     if has_counts:
@@ -3221,7 +3251,9 @@ def main() -> int:
                               'Metrics omitted from file keep package defaults.'))
     parser.add_argument('--output',          type=str, default=None,
                         help='Save JSON result to this file path')
+    add_crop_heat_cli_argument(parser)
     args = parser.parse_args()
+    crop_heat_thresholds = load_crop_heat_thresholds_file(args.crop_heat_thresholds_file)
 
     # Validate explicit-season pair
     if bool(args.season_start) != bool(args.season_end):
@@ -3246,6 +3278,7 @@ def main() -> int:
         'scenario': args.scenario,
         'ee_project_id': args.project_id,
         'custom_thresholds': custom_thresholds,
+        **({'crop_heat_thresholds': crop_heat_thresholds} if args.crop_heat_thresholds_file else {}),
         'gap_days': args.gap_days,
         'min_season_days': args.min_season_days,
         'soilcp': args.soilcp,
