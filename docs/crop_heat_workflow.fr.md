@@ -1,4 +1,4 @@
-<!-- source-sha256: c637b858ad857211df5d7b6d0e669ef89cb0a885c4a5f2e8530e6c9475a48e69 -->
+<!-- source-sha256: 4c02d67b64d97d51ea187648a425652bcfb4b29d674f0dd0ac5d105b565bb21c -->
 # Durée des séquences de chaleur pour les cultures
 
 Calculez la plus longue séquence de jours consécutifs où la température maximale quotidienne (Tmax) est **supérieure ou égale** à un seuil explicite, dans chaque saison de culture. Il s’agit d’un indicateur d’exposition, pas d’une prévision de dommages ou de perte de rendement.
@@ -15,7 +15,7 @@ Les dépassements sont cumulatifs : les jours extrêmes contribuent aussi aux s�
 
 Le chapitre 7 du [notebook Colab principal](https://colab.research.google.com/github/CGIAR-Climate-Data-Hub/climate-toolkit/blob/main/examples/climate_toolkit_colab.ipynb) présente ce parcours en anglais : seuils modifiables, positions saisonnières distinctes, dates des séquences et couverture, moyennes et plus grands maxima, graphique des températures quotidiennes et exports CSV/JSON. Il utilise NASA POWER sans identifiants Earth Engine. Les dates et seuils de démonstration ne constituent ni un calendrier cultural validé ni un modèle de dommages.
 
-Tant que cette fonctionnalité n’est pas publiée, importez le notebook local et le fichier wheel correspondant dans Colab. La section 1 propose l’installation **Uploaded wheel** ; redémarrez l’environnement d’exécution après le remplacement d’un paquet déjà importé. Le chapitre 7 vérifie la présence de `crop_heat_thresholds` avant la récupération des données. Les anciennes versions PyPI ne peuvent pas exécuter ce chapitre.
+Dans la section 1, gardez **Chapter 7 build** sélectionné pour installer la révision du toolkit vérifiée sur GitHub. Exécutez ensuite la section 7. Si vous remplacez un paquet déjà importé, redémarrez d’abord la session.
 
 ## Python
 

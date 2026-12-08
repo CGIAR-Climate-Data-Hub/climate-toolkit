@@ -14,7 +14,7 @@ Threshold exceedance is cumulative: extreme days also count toward severe and mo
 
 Chapter 7 of the [main Colab notebook](https://colab.research.google.com/github/CGIAR-Climate-Data-Hub/climate-toolkit/blob/main/examples/climate_toolkit_colab.ipynb) demonstrates this workflow in English: editable thresholds, separate season slots, run dates and coverage, means versus largest maxima, a daily-temperature plot and CSV/JSON exports. It uses NASA POWER without Earth Engine credentials. Demonstration dates and thresholds are not a validated crop calendar or injury model.
 
-While this feature remains unpublished, upload the local notebook and its feature wheel to Colab. Section 1 supports an **Uploaded wheel** installation; restart the runtime/session after replacing an imported package. Chapter 7 checks for `crop_heat_thresholds` before fetching. Older PyPI builds cannot run this chapter.
+In section 1, keep **Chapter 7 build** selected to install the reviewed toolkit revision from GitHub. Run section 7 after installation. If replacing a package already imported in the session, restart the runtime first.
 
 ## Python
 

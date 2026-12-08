@@ -1,4 +1,4 @@
-<!-- source-sha256: c637b858ad857211df5d7b6d0e669ef89cb0a885c4a5f2e8530e6c9475a48e69 -->
+<!-- source-sha256: 4c02d67b64d97d51ea187648a425652bcfb4b29d674f0dd0ac5d105b565bb21c -->
 # Duración de rachas de calor para cultivos
 
 Calcule la racha más larga de días consecutivos cuya temperatura máxima diaria (Tmax) sea **mayor o igual** que un umbral explícito, dentro de cada temporada de cultivo. Es un indicador de exposición, no una predicción de daños o pérdidas de rendimiento.
@@ -15,7 +15,7 @@ Las excedencias son acumulativas: los días extremos también contribuyen a las 
 
 El capítulo 7 del [cuaderno principal de Colab](https://colab.research.google.com/github/CGIAR-Climate-Data-Hub/climate-toolkit/blob/main/examples/climate_toolkit_colab.ipynb) presenta este flujo en inglés: umbrales editables, posiciones estacionales separadas, fechas de rachas y cobertura, medias frente a máximos mayores, gráfico de temperaturas diarias y exportaciones CSV/JSON. Usa NASA POWER sin credenciales de Earth Engine. Las fechas y umbrales de demostración no constituyen un calendario de cultivo validado ni un modelo de daños.
 
-Mientras esta función no esté publicada, suba a Colab el cuaderno local y su archivo wheel correspondiente. La sección 1 permite instalar mediante **Uploaded wheel**; reinicie el entorno de ejecución después de sustituir un paquete ya importado. El capítulo 7 comprueba la presencia de `crop_heat_thresholds` antes de obtener datos. Las versiones anteriores de PyPI no pueden ejecutar este capítulo.
+En la sección 1, mantenga seleccionada la opción **Chapter 7 build** para instalar desde GitHub la revisión verificada del paquete. Ejecute después la sección 7. Si sustituye un paquete ya importado, reinicie primero la sesión.
 
 ## Python
 
