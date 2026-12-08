@@ -1,3 +1,4 @@
+<!-- source-sha256: eac5dd213a6f48aefa7caf81ee952ffa9ff4f9b119aacec5b0ad669a2f64d7f3 -->
 # Utiliser climate-toolkit dans un projet Python {#using-climate-toolkit-as-a-python-package}
 
 Ce guide explique comment installer `climate_toolkit` et l’utiliser comme bibliothèque dans votre propre code Python. Tous les exemples sans identifiants ont été exécutés avec le paquet et l’API réels.
@@ -444,4 +445,9 @@ uv run climate-toolkit gee-check
 - Les liens du fichier `pyproject.toml` et du README du projet mènent à la référence de l’API et aux pages sur les jeux de données.
 - Utilisez `uv run climate-toolkit --help` pour afficher les sous-commandes équivalentes.
 
-<!-- source-sha256: c81558de9ebbcd67f883a554df344ae2d19a2c5f625241968c626a68d817e9e7 -->
+
+## Durée des séquences de chaleur des cultures
+
+Activez la fonction avec `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` et un nom de culture dans les statistiques saisonnières, les risques, les comparaisons de périodes, leurs ensembles ou le pipeline. Le bloc saisonnier `crop_heat_spells` indique les plus longues séquences atteignant les seuils explicites de Tmax quotidienne, leurs dates et leur couverture. Lorsqu’un bloc est produit, des observations de Tmax incomplètes donnent des maxima définitifs égaux à `null` ; les contrôles de couverture en amont peuvent rejeter la demande ou omettre une saison vide. Les résumés moyennent les maxima saisonniers en conservant les positions saisonnières. Les comparaisons d’ensemble avec l’année focale observée conservent les indicateurs de chaleur. Les différences sont en jours ; les variations en pourcentage sont non définies (`null`) si la référence vaut zéro. Les comptes `NTx35`/`NTx40` sont inchangés. Aucun seuil universel par culture n’est fourni.
+
+[Durée des séquences de chaleur des cultures](crop_heat_workflow.fr.md).

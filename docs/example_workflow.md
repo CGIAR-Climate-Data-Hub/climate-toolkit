@@ -289,3 +289,9 @@ uv run climate-toolkit-hazards-ensemble Maize --location "-1.286,36.817" \
   confirm (e.g. `fetch` uses `--lat/--lon`; `stats`/`seasons`/`hazards` use
   `--location`; `hazards` takes the crop positionally with `--date-from`/
   `--date-to`; `periods` uses `--baseline-start`/`--baseline-end`).
+
+## Crop heat-spell duration
+
+Opt in with `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` and a crop name in seasonal statistics, hazards, period comparisons, their ensembles, or the pipeline. Seasonal `crop_heat_spells` reports longest consecutive runs at or above explicit daily Tmax thresholds, dates and coverage. When a block is produced, incomplete Tmax evidence gives null definitive maxima; upstream coverage checks may reject the request or omit an empty season. Summaries average seasonal maxima and preserve season slots. Observed focal-year ensemble comparisons retain heat metrics. Differences use days; percentage changes are undefined (`null`) for a zero baseline. Existing `NTx35`/`NTx40` counts are unchanged. No universal crop defaults are supplied.
+
+[Crop heat-spell duration](crop_heat_workflow.md).

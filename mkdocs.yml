@@ -58,6 +58,7 @@ plugins:
             Workflows: Guides pratiques
             End-to-end example: Exemple de bout en bout
             Weather stations: Stations météorologiques
+            Crop heat spells: Séquences de chaleur des cultures
             Human heat stress: Stress thermique chez l’être humain
             Livestock heat (THI): Stress thermique du bétail (THI)
             Distribution & releases: Distribution et versions
@@ -87,6 +88,7 @@ plugins:
             Workflows: Guías prácticas
             End-to-end example: Ejemplo de principio a fin
             Weather stations: Estaciones meteorológicas
+            Crop heat spells: Rachas de calor de cultivos
             Human heat stress: Estrés térmico en personas
             Livestock heat (THI): Estrés térmico en el ganado (THI)
             Distribution & releases: Distribución y versiones
@@ -132,6 +134,7 @@ nav:
   - Workflows:
       - End-to-end example: example_workflow.md
       - Weather stations: weather_station_workflows.md
+      - Crop heat spells: crop_heat_workflow.md
       - Human heat stress: human_heat_workflow.md
       - Livestock heat (THI): thi_workflow.md
       - Distribution & releases: distribution_workflow.md

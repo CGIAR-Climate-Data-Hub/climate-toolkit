@@ -21,6 +21,7 @@ async def calculate_hazards(request: HazardsRequest, settings=Depends(get_settin
         # collapses a multi-year range into one giant "season"; omitting them
         # lets the module auto-detect (or use --fixed-season when supplied).
         result = calculate_hazards(
+            **({"crop_heat_thresholds": request.crop_heat_thresholds} if request.crop_heat_thresholds is not None else {}),
             crop_name=request.crop,
             location_coord=(request.lat, request.lon),
             date_from=request.date_from,
@@ -67,6 +68,7 @@ async def calculate_ensemble_hazards(request: EnsembleHazardsRequest, settings=D
 
         models = request.models or list(MODELS)
         result = calculate_ensemble(
+            **({"crop_heat_thresholds": request.crop_heat_thresholds} if request.crop_heat_thresholds is not None else {}),
             crop=request.crop,
             lat=request.lat,
             lon=request.lon,

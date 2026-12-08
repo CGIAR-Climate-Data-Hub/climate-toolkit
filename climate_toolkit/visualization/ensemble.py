@@ -21,6 +21,12 @@ METRICS = (
 )
 
 
+HEAT_METRICS = tuple(
+    ("crop_heat_spells", f"{band}_max_run_days", f"{band.capitalize()} heat: mean seasonal longest run", "days")
+    for band in ("moderate", "severe", "extreme")
+)
+
+
 def _period_table(report):
     model_blocks = {}
     windows = ["Annual"]
@@ -37,14 +43,22 @@ def _period_table(report):
                 blocks[name] = w.get("diff") or {}
         elif seasons.get("diff"):
             blocks["Detected seasons (pooled)"] = seasons["diff"]
+        for label, block in list(blocks.items()):
+            heat = block.get('crop_heat_spells') or {}
+            for slot in heat.get('windows', []):
+                blocks[f"Detected season {slot['season_number']}"] = {'crop_heat_spells': slot}
         model_blocks[model] = blocks
         windows.extend(name for name in blocks if name not in windows)
 
     failures = {f["model"] for f in report.get("models_failed", [])}
     models = sorted(set(report.get("models_used", [])) | model_blocks.keys() | failures)
     rows = []
+    heat_metadata = []
     for window in windows:
-        for category, key, metric, unit in METRICS:
+        specs = METRICS
+        if any((blocks.get(window) or {}).get('crop_heat_spells') for blocks in model_blocks.values()):
+            specs = (*METRICS, *HEAT_METRICS)
+        for category, key, metric, unit in specs:
             for model in models:
                 block = model_blocks.get(model, {}).get(window, {})
                 values = (block.get(category) or {}).get(key) or {}
@@ -55,13 +69,24 @@ def _period_table(report):
                     for v in triple
                 )
                 status = "paired" if valid else ("failed" if model in failures else "missing")
+                profile = (block.get('crop_heat_spells') or {}).get('profile') or {}
+                heat_metadata.append({
+                    'crop': profile.get('crop') if category == 'crop_heat_spells' else None,
+                    'threshold_c': profile.get('thresholds_c', {}).get(key.split('_')[0]) if category == 'crop_heat_spells' else None,
+                    'threshold_reference': profile.get('reference') if category == 'crop_heat_spells' else None,
+                    'threshold_operator': profile.get('operator') if category == 'crop_heat_spells' else None,
+                })
                 rows.append(
                     (model, window, metric, unit, status, *(triple if valid else [None] * 3))
                 )
-    return pd.DataFrame(
+    result = pd.DataFrame(
         rows,
         columns=["model", "window", "metric", "unit", "status", "baseline", "future", "change"],
     )
+
+    if any(row['crop'] for row in heat_metadata):
+        result = pd.concat([result, pd.DataFrame(heat_metadata)], axis=1)
+    return result
 
 
 def _interval(ax, values, y, color):
@@ -80,10 +105,11 @@ def _spread_figure(rows):
     from matplotlib.figure import Figure
     from matplotlib.ticker import MaxNLocator
 
-    fig = Figure(figsize=(10, 7.5), layout="constrained")
+    specs = [spec for spec in (*METRICS, *HEAT_METRICS) if spec[2] in set(rows.metric)]
+    fig = Figure(figsize=(10, max(7.5, 1.9 * len(specs))), layout="constrained")
     FigureCanvasAgg(fig)
-    axes = fig.subplots(len(METRICS), 2)
-    for (_, _, metric, unit), (levels, changes) in zip(METRICS, axes):
+    axes = fig.subplots(len(specs), 2, squeeze=False)
+    for (_, _, metric, unit), (levels, changes) in zip(specs, axes):
         group = rows[rows.metric == metric]
         paired = group[group.status == "paired"]
         levels.set_title(f"{metric} ({unit})", loc="left")
@@ -152,6 +178,16 @@ probabilities or confidence limits. A single contributing model appears as one d
         detection = report.get("season_detection") or {}
         if detection.get("human_review_recommended"):
             parts.append("<p>Season detection flagged this comparison for human review.</p>")
+        from climate_toolkit.climatology.crop_heat_stress import collect_crop_heat_blocks
+        import json
+        profiles = []
+        for row in collect_crop_heat_blocks(report):
+            profile = row['block'].get('profile')
+            if profile and profile not in profiles:
+                profiles.append(profile)
+        if profiles:
+            parts.append('<p>Heat durations are means of per-season longest runs. Threshold profiles: '
+                         + escape(json.dumps(profiles, ensure_ascii=False)) + '</p>')
         rows = _period_table(report)
         csv = (
             rows.assign(

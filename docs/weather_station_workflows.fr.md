@@ -665,7 +665,10 @@ Cache des fichiers personnels :
 
 - le logiciel calcule une empreinte à partir du chemin, de la taille et de la date de modification du fichier source
 - chaque fichier personnel dispose de son propre dossier de cache
-- les résultats CSV et JSON sont réutilisés pour une même étape et période, sauf si `--refresh-cache` est activé
+- les résultats CSV et JSON d’une étape et d’une période ne sont réutilisés que si le manifeste versionné correspond aux variables demandées, unités, coordonnées et métadonnées de station, et si les colonnes du cache correspondent au schéma enregistré
+- les caches anciens, incompatibles ou illisibles sont régénérés à partir du fichier local d’origine ; l’arborescence et les noms de fichiers restent inchangés
+- un fichier ne contenant qu’une partie des variables demandées reste valide ; les contrôles de schéma portent sur les variables effectivement disponibles
+- `--refresh-cache` force toujours la régénération
 
 Effet de `--refresh-cache` :
 
@@ -791,4 +794,4 @@ climate-toolkit-stats \
 - `analysis/weather_station_data_access_research_2026-06-15.md`
 - `analysis/issues/weather_station_compare_window_guidance.md`
 
-<!-- source-sha256: 374c8189a723978a1a7c88aa0c12489d902f733829e4916283448145806a0217 -->
+<!-- source-sha256: 02f62f276d4c1b5e3a64ee9ed1a0a1919736f0167ad91d59e521e630bf2af60d -->

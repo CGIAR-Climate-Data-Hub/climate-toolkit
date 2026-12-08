@@ -22,6 +22,8 @@ class CropSupport:
     calendar_supported: bool
     hazard_thresholds_supported: bool
     water_balance_params_supported: bool
+    # No universal daily Tmax severity profiles are built in yet.
+    heat_thresholds_supported: bool = False
 
 
 _CROPS: tuple[CropSupport, ...] = (

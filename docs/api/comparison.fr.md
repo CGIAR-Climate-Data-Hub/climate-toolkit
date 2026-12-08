@@ -1,3 +1,4 @@
+<!-- source-sha256: ae8c53fa1bb30b6e506943d91ade46e237b73a4318c5ecf0ae01d22e63d890a3 -->
 # Comparaison et validation {#comparison-validation}
 
 ## Comparer des sources maillées {#compare-gridded-sources}
@@ -30,4 +31,11 @@ Référence détaillée générée depuis la documentation Python (en anglais).
 
 ::: climate_toolkit.weather_station.compare.compare_station_to_grids
 
-<!-- source-sha256: 3b38ac7ceec93e28676ba8ef94529b4ac9104bd5ce713a561b3f4ac98421cd06 -->
+
+## Durée des séquences de chaleur des cultures
+
+Activez la fonction avec `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` et un nom de culture dans les statistiques saisonnières, les risques, les comparaisons de périodes, leurs ensembles ou le pipeline. Le bloc saisonnier `crop_heat_spells` indique les plus longues séquences atteignant les seuils explicites de Tmax quotidienne, leurs dates et leur couverture. Lorsqu’un bloc est produit, des observations de Tmax incomplètes donnent des maxima définitifs égaux à `null` ; les contrôles de couverture en amont peuvent rejeter la demande ou omettre une saison vide. Les résumés moyennent les maxima saisonniers en conservant les positions saisonnières. Les comparaisons d’ensemble avec l’année focale observée conservent les indicateurs de chaleur. Les différences sont en jours ; les variations en pourcentage sont non définies (`null`) si la référence vaut zéro. Les comptes `NTx35`/`NTx40` sont inchangés. Aucun seuil universel par culture n’est fourni.
+
+Les fonctions de comparaison de sources et de stations présentées ci-dessus n’acceptent pas cette option. Consultez l’[API d’analyse saisonnière](analysis.md) et le guide des séquences de chaleur pour les appels pris en charge.
+
+[Durée des séquences de chaleur des cultures](../crop_heat_workflow.fr.md).

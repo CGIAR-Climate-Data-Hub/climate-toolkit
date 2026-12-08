@@ -671,7 +671,10 @@ Custom cache behavior:
 
 - toolkit hashes source file path + size + modification time
 - cached custom outputs sit under per-file cache folder
-- stage and date-window specific CSV / JSON outputs reused unless `--refresh-cache`
+- stage and date-window specific CSV / JSON outputs are reused only when the versioned manifest matches requested variables, units, coordinates and station metadata, and the cached columns match the recorded schema
+- legacy, incompatible or unreadable cache evidence is regenerated from the original local file; directory and filename layout remain unchanged
+- a file containing only some requested variables remains valid; schema checks use variables actually available in that file
+- `--refresh-cache` still forces regeneration
 
 What `--refresh-cache` does:
 

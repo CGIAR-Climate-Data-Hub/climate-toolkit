@@ -1,3 +1,4 @@
+<!-- source-sha256: 16a20ab7c7a92e8083707b77fa122061f25a86a0cc1a18039fe78d28f8101863 -->
 # Climate Toolkit
 
 [English](README.md) · [Français](README.fr.md)
@@ -18,4 +19,9 @@ Para visualizar los valores de estación y de malla por mes y por estación del 
 
 Añada `--uncertainty-html ensemble.html` a `climate-toolkit periods-ensemble` para visualizar la dispersión anual y estacional, los cambios por modelo y el número de modelos contribuyentes.
 
-<!-- source-sha256: ed0f5eb0297a9a643fb90218831b8a92800b566ee67f3e0e3cc2436ccd6d47ab -->
+
+## Duración de rachas de calor de cultivos
+
+Active la función con `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` y un nombre de cultivo en estadísticas estacionales, riesgos, comparaciones de períodos, sus conjuntos o el pipeline. El bloque estacional `crop_heat_spells` indica las rachas más largas que alcanzan los umbrales explícitos de Tmax diaria, sus fechas y cobertura. Cuando se produce un bloque, las observaciones incompletas de Tmax dan máximos definitivos iguales a `null`; las comprobaciones previas de cobertura pueden rechazar la solicitud u omitir una temporada vacía. Los resúmenes promedian máximos estacionales y conservan las posiciones estacionales. Las comparaciones de conjuntos con el año focal observado conservan los indicadores de calor. Las diferencias se expresan en días; los cambios porcentuales no están definidos (`null`) cuando la referencia vale cero. Los conteos `NTx35`/`NTx40` no cambian. No se proporcionan umbrales universales por cultivo.
+
+[Duración de rachas de calor de cultivos](docs/crop_heat_workflow.es.md).

@@ -1,3 +1,4 @@
+<!-- source-sha256: fac06cf39a45a42ed78352f09510853806e8695171c8dce7939a9b8ed1c7f4a0 -->
 # Exemple d’analyse de bout en bout {#example-end-to-end-workflow}
 
 Cet exemple permet de découvrir le logiciel, depuis le téléchargement des données brutes jusqu’aux projections d’aléas pour les cultures.
@@ -257,4 +258,9 @@ uv run climate-toolkit-hazards-ensemble Maize --location "-1.286,36.817" \
 - Le **premier appel à GEE** est lent en raison de la négociation d’authentification. Les exécutions suivantes réutilisent le cache.
 - **Les options dépendent de la commande.** Vérifiez-les avec `--help`. Par exemple, `fetch` utilise `--lat/--lon` ; `stats`, `seasons` et `hazards` utilisent `--location` ; `hazards` reçoit la culture en argument positionnel et les dates via `--date-from` et `--date-to` ; `periods` utilise `--baseline-start` et `--baseline-end`.
 
-<!-- source-sha256: 25c651b76dfbc54c9c8458822a7d2eb00fe44cc741e8c6dafe4e1155ed090547 -->
+
+## Durée des séquences de chaleur des cultures
+
+Activez la fonction avec `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` et un nom de culture dans les statistiques saisonnières, les risques, les comparaisons de périodes, leurs ensembles ou le pipeline. Le bloc saisonnier `crop_heat_spells` indique les plus longues séquences atteignant les seuils explicites de Tmax quotidienne, leurs dates et leur couverture. Lorsqu’un bloc est produit, des observations de Tmax incomplètes donnent des maxima définitifs égaux à `null` ; les contrôles de couverture en amont peuvent rejeter la demande ou omettre une saison vide. Les résumés moyennent les maxima saisonniers en conservant les positions saisonnières. Les comparaisons d’ensemble avec l’année focale observée conservent les indicateurs de chaleur. Les différences sont en jours ; les variations en pourcentage sont non définies (`null`) si la référence vaut zéro. Les comptes `NTx35`/`NTx40` sont inchangés. Aucun seuil universel par culture n’est fourni.
+
+[Durée des séquences de chaleur des cultures](crop_heat_workflow.fr.md).

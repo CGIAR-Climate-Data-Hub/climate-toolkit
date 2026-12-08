@@ -76,6 +76,8 @@ jinja_env.globals["MODELS"] = catalog.MODELS
 jinja_env.globals["SCENARIOS"] = catalog.SCENARIOS
 
 templates = Jinja2Templates(env=jinja_env)
+from climate_toolkit.climatology.crop_heat_stress import collect_crop_heat_blocks
+jinja_env.filters['crop_heat_blocks'] = collect_crop_heat_blocks
 
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(static_dir):
@@ -240,6 +242,21 @@ async def fetch_data_page_post(request: Request):
     return templates.TemplateResponse(request, "fetch_data.html", {"request": request, "result": result})
 
 
+def _crop_heat_form_kwargs(form, crop=None):
+    from climate_toolkit.climatology.crop_heat_stress import resolve_crop_heat_profile
+    values = [form.get(f"heat_{band}") for band in ("moderate", "severe", "extreme")]
+    if not any(values):
+        return {}
+    if not all(values):
+        raise ValueError("Supply all three crop heat thresholds, or leave all three empty.")
+    thresholds = dict(zip(("moderate", "severe", "extreme"), map(float, values)))
+    if form.get("heat_reference"):
+        thresholds["reference"] = str(form['heat_reference'])
+    name = crop or form.get("heat_crop_name")
+    resolve_crop_heat_profile(name, thresholds)
+    return {"crop_heat_thresholds": thresholds, **({"crop_name": name} if crop is None else {})}
+
+
 @app.get("/statistics", tags=["UI"], response_class=HTMLResponse)
 async def statistics_page(request: Request):
     return templates.TemplateResponse(request, "statistics.html", {"request": request, "result": None})
@@ -271,6 +288,7 @@ async def statistics_page_post(request: Request):
                 analyze_ensemble_nex_gddp,
             )
             result = analyze_ensemble_nex_gddp(
+                **_crop_heat_form_kwargs(form_data),
                 location_coord=(payload["lat"], payload["lon"]),
                 start_year=start_year,
                 end_year=end_year,
@@ -281,6 +299,7 @@ async def statistics_page_post(request: Request):
         else:
             from climate_toolkit.climate_statistics.statistics import analyze_climate_statistics as analyze_stats
             result = analyze_stats(
+                **_crop_heat_form_kwargs(form_data),
                 location_coord=(payload["lat"], payload["lon"]),
                 start_year=start_year,
                 end_year=end_year,
@@ -436,6 +455,7 @@ async def hazards_page_post(request: Request):
         if ensemble:
             from climate_toolkit.calculate_hazards.ensemble_hazards import calculate_ensemble
             result = calculate_ensemble(
+                **_crop_heat_form_kwargs(form_data, payload["crop"]),
                 crop=payload["crop"],
                 lat=payload["lat"],
                 lon=payload["lon"],
@@ -450,6 +470,7 @@ async def hazards_page_post(request: Request):
             # Pass season options as given; omitting them lets the module
             # auto-detect rather than collapsing the whole range into one season.
             result = calculate_hazards(
+                **_crop_heat_form_kwargs(form_data, payload["crop"]),
                 crop_name=payload["crop"],
                 location_coord=(payload["lat"], payload["lon"]),
                 date_from=payload["date_from"],
@@ -502,6 +523,7 @@ async def compare_periods_page_post(request: Request):
         if ensemble:
             from climate_toolkit.compare_periods.ensemble_periods import ensemble_compare
             result = ensemble_compare(
+                **_crop_heat_form_kwargs(form_data),
                 location=(payload["lat"], payload["lon"]),
                 baseline_start=baseline_start,
                 baseline_end=baseline_end,
@@ -514,6 +536,7 @@ async def compare_periods_page_post(request: Request):
         else:
             from climate_toolkit.compare_periods.periods import compare
             result = compare(
+                **_crop_heat_form_kwargs(form_data),
                 location=(payload["lat"], payload["lon"]),
                 baseline_start=baseline_start,
                 baseline_end=baseline_end,

@@ -673,7 +673,7 @@ class FetchPipelineTests(unittest.TestCase):
         )
         self.assertEqual(
             list(preprocessed_stage.columns),
-            ["date", "precipitation", "max_temperature", "min_temperature"],
+            ["date", "precipitation", "max_temperature", "min_temperature", "_heat_tmax_c"],
         )
         self.assertEqual(len(preprocessed_stage), 4)
         self.assertEqual(str(preprocessed_stage["date"].dtype), "datetime64[ns]")

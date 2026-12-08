@@ -1,0 +1,59 @@
+{% autoescape true %}
+{% macro heat_coverage(coverage, label='Coverage') -%}
+{% if coverage is mapping %}
+{% if coverage.status %}
+<p>{{ label }}: {{ coverage.status | replace('_', ' ') }}; {{ coverage.valid_days }} of {{ coverage.expected_days }} days valid.</p>
+{% elif coverage.contributing is mapping %}
+<p>{{ label }} — contributing {{ coverage.unit }}:</p>
+<ul>{% for metric, count in coverage.contributing.items() %}
+<li>{{ metric | replace('_max_run_days', '') | capitalize }}: {{ count }} of {{ coverage.requested if coverage.requested is not none else 'unknown' }}.</li>
+{% endfor %}</ul>
+{% elif coverage.models_requested is defined %}
+<p>{{ label }}: {{ coverage.models_with_blocks }} of {{ coverage.models_requested }} supplied model blocks present. Contributing models for each value are shown below.</p>
+{% else %}
+{% for key, child in coverage.items() %}{{ heat_coverage(child, label ~ ' — ' ~ key | replace('_', ' ')) }}{% endfor %}
+{% endif %}
+{% endif %}
+{%- endmacro %}
+{% if result and result.data %}
+{% set heat_rows = result.data | crop_heat_blocks %}
+{% if heat_rows %}
+<section class="mt-6 bg-white p-6 rounded-lg shadow">
+<h2 class="text-lg font-semibold">Crop heat-spell duration</h2>
+<p>Days at or above each threshold. A single-season value is its longest run; summaries are means of seasonal maxima. Missing values do not mean zero heat days.</p>
+{% for row in heat_rows %}
+{% set heat = row.block %}
+<details><summary>{{ heat.profile.crop }} · {{ row.label }}</summary>
+<p>{{ heat.aggregation | replace('_', ' ') | capitalize }}</p>
+{{ heat_coverage(heat.coverage) }}
+<table><tr><th>Level</th><th>Threshold (°C)</th><th>Values</th></tr>
+{% for band in ['moderate', 'severe', 'extreme'] %}
+{% set value = heat.get(band + '_max_run_days') %}
+<tr><td>{{ band|capitalize }}</td><td>≥ {{ heat.profile.thresholds_c[band] }}</td><td>
+{% if value is mapping %}
+{% for key, number in value.items() if key != 'model_spread' and number is not mapping %}
+{% if key == 'pct_ensemble_mean' %}Mean per-model percentage change{% elif key == 'pct' %}Percentage change{% else %}{{ key | replace('_', ' ') }}{% endif %}:
+{% if number is number %}{{ number }}{% if key in ['pct', 'pct_ensemble_mean'] %}%{% else %} days{% endif %}{% else %}Unavailable{% endif %}
+{% if value.model_spread is mapping %}
+{% set spread = value.model_spread.get(key | replace('_ensemble_mean', ''), {}) %}
+(contributing models: {{ spread.get('n', 0) }})
+{% endif %}
+{% if not loop.last %}; {% endif %}
+{% else %}Unavailable{% endfor %}
+{% elif value is not none %}{{ value }} days{% else %}Unavailable{% endif %}
+</td></tr>
+{% endfor %}
+</table>
+{% if heat.observed_runs %}
+<p>Observed runs below are lower bounds when coverage is incomplete.</p>
+<ul>{% for band, run in heat.observed_runs.items() %}
+<li>{{ band|capitalize }}: {% if run.max_run_days is not none %}{{ run.max_run_days }} days{% if run.start_date %}, {{ run.start_date }} to {{ run.end_date }} ({{ run.tie_count }} tied run(s)){% endif %}{% else %}Unavailable{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}
+{% if heat.profile.reference %}<p>Threshold reference: {{ heat.profile.reference }}</p>{% endif %}
+</details>
+{% endfor %}
+</section>
+{% endif %}
+{% endif %}
+{% endautoescape %}

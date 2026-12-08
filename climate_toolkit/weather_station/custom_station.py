@@ -280,18 +280,43 @@ def load_custom_station_data(
     cache_root = _custom_cache_root(cache_dir) / _cache_key(source_path)
     cache_root.mkdir(parents=True, exist_ok=True)
     stage_token = str(stage).strip().lower()
+    if stage_token not in {"raw", "transformed", "preprocessed"}:
+        raise ValueError("stage must be raw, transformed, or preprocessed")
     cache_path = cache_root / f"{stage_token}_{date_from.isoformat()}_{date_to.isoformat()}.csv"
     manifest_path = cache_root / f"{stage_token}_{date_from.isoformat()}_{date_to.isoformat()}.json"
+    request_identity = {
+        "source_file": str(source_path),
+        "stage": stage_token,
+        "date_from": date_from.isoformat(),
+        "date_to": date_to.isoformat(),
+        "requested_variables": requested_variables,
+        "custom_temp_unit": str(custom_temp_unit or "c").strip().lower(),
+        "custom_precip_unit": str(custom_precip_unit or "mm").strip().lower(),
+        "station_coord": list(station_coord) if station_coord is not None else None,
+        "station_id": station_id,
+        "station_name": station_name,
+    }
 
     if cache_path.exists() and manifest_path.exists() and not refresh_cache:
-        cached = pd.read_csv(
-            cache_path,
-            parse_dates=["date"],
-            dtype=CSV_STRING_COLUMNS,
-        )
-        cached.attrs["cache_hit"] = True
-        cached.attrs["cache_path"] = str(cache_path)
-        return cached
+        # Old manifests cannot establish variable/unit/metadata compatibility.
+        # Rebuild from the local source rather than reusing a different request.
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if (isinstance(manifest, dict) and manifest.get("cache_schema") == 2
+                    and manifest.get("request_identity") == request_identity):
+                cached = pd.read_csv(cache_path, parse_dates=["date"], dtype=CSV_STRING_COLUMNS)
+                available = manifest.get("available_variables", [])
+                if (list(cached.columns) == manifest.get("columns")
+                        and isinstance(available, list) and available
+                        and all(isinstance(column, str) for column in available)
+                        and set(available).issubset(cached.columns)):
+                    cached.attrs.update(
+                        cache_hit=True, cache_path=str(cache_path), source_file=str(source_path),
+                        requested_variables=requested_variables, available_variables=available,
+                    )
+                    return cached
+        except (OSError, ValueError):
+            pass  # Unreadable cache evidence is regenerated from the source file.
 
     raw = _read_table(source_path)
     normalized = _normalize_columns(raw)
@@ -375,6 +400,9 @@ def load_custom_station_data(
     manifest_path.write_text(
         json.dumps(
             {
+                "cache_schema": 2,
+                "request_identity": request_identity,
+                "columns": list(result.columns),
                 "source_file": str(source_path),
                 "stage": stage_token,
                 "date_from": date_from.isoformat(),

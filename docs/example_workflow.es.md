@@ -1,3 +1,4 @@
+<!-- source-sha256: fac06cf39a45a42ed78352f09510853806e8695171c8dce7939a9b8ed1c7f4a0 -->
 # Ejemplo de análisis de principio a fin {#example-end-to-end-workflow}
 
 Este ejemplo permite conocer el programa desde la descarga de datos sin procesar hasta la proyección de riesgos para los cultivos.
@@ -257,4 +258,9 @@ uv run climate-toolkit-hazards-ensemble Maize --location "-1.286,36.817" \
 - La **primera consulta a GEE** es lenta por el intercambio de autenticación. Las siguientes ejecuciones reutilizan la caché.
 - **Las opciones dependen del comando.** Compruébelas con `--help`. Por ejemplo, `fetch` utiliza `--lat/--lon`; `stats`, `seasons` y `hazards` usan `--location`; `hazards` recibe el cultivo como argumento posicional y las fechas mediante `--date-from` y `--date-to`; `periods` usa `--baseline-start` y `--baseline-end`.
 
-<!-- source-sha256: 25c651b76dfbc54c9c8458822a7d2eb00fe44cc741e8c6dafe4e1155ed090547 -->
+
+## Duración de rachas de calor de cultivos
+
+Active la función con `crop_heat_thresholds={"moderate": ..., "severe": ..., "extreme": ...}` y un nombre de cultivo en estadísticas estacionales, riesgos, comparaciones de períodos, sus conjuntos o el pipeline. El bloque estacional `crop_heat_spells` indica las rachas más largas que alcanzan los umbrales explícitos de Tmax diaria, sus fechas y cobertura. Cuando se produce un bloque, las observaciones incompletas de Tmax dan máximos definitivos iguales a `null`; las comprobaciones previas de cobertura pueden rechazar la solicitud u omitir una temporada vacía. Los resúmenes promedian máximos estacionales y conservan las posiciones estacionales. Las comparaciones de conjuntos con el año focal observado conservan los indicadores de calor. Las diferencias se expresan en días; los cambios porcentuales no están definidos (`null`) cuando la referencia vale cero. Los conteos `NTx35`/`NTx40` no cambian. No se proporcionan umbrales universales por cultivo.
+
+[Duración de rachas de calor de cultivos](crop_heat_workflow.es.md).

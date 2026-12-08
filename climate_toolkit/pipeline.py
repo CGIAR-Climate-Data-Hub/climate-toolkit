@@ -144,6 +144,10 @@ def _build_headline(site: SitePipelineResult, source: str) -> Dict[str, Any]:
         head["last_season_rain_mm"] = (last.get("precipitation") or {}).get("total_mm")
         head["last_season_WRSI"] = (last.get("water_balance") or {}).get("WRSI")
         head["last_season_NDWS"] = (last.get("water_balance") or {}).get("NDWS")
+        heat = last.get("crop_heat_spells") or {}
+        for band in ("moderate", "severe", "extreme"):
+            if heat:
+                head[f"last_season_{band}_heat_max_run_days"] = heat.get(f"{band}_max_run_days")
     ltm = site.long_term_climatology or {}
     if ltm:
         head["climatology_years"] = (
@@ -265,12 +269,17 @@ def run_pipeline(
     raise_on_error: bool = False,
     backend: Optional[str] = None,
     allow_gee: Optional[bool] = None,
+    crop_heat_thresholds: Optional[Dict[str, Any]] = None,
 ) -> PipelineResult:
     """Run the end-to-end climate + crop-hazard workflow for one or many sites.
 
     See the module docstring for the step order. Returns a :class:`PipelineResult`
     with per-site :class:`SitePipelineResult` entries, a headline ``summary``
     DataFrame (one row per site), run ``metadata``, and a list of ``errors``.
+
+    ``crop_heat_thresholds`` optionally supplies moderate/severe/extreme daily
+    Tmax thresholds in Celsius and a reference. It is forwarded unchanged to
+    seasonal statistics, crop hazards and period comparison for each site's crop.
 
     Parameters are grouped as: site inputs (``location_coord`` / ``sites`` /
     ``sites_csv`` / ``site_table``), the analysis window (``start_year`` /
@@ -327,6 +336,8 @@ def run_pipeline(
 
         caught_error = None
         try:
+            from climate_toolkit.climatology.crop_heat_stress import resolve_crop_heat_profile
+            resolve_crop_heat_profile(crop, crop_heat_thresholds)
             if not d_from or not d_to:
                 raise ValueError("Provide start_year/end_year or date_from/date_to.")
             start_date, end_date = date.fromisoformat(str(d_from)), date.fromisoformat(str(d_to))
@@ -441,6 +452,7 @@ def run_pipeline(
                         workers=workers,
                         **pair_kwargs,
                         **project_kwargs,
+                        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
                     )
                 )
                 site.climate_statistics, site.timings["statistics"] = stats, dt
@@ -462,6 +474,7 @@ def run_pipeline(
                         workers=workers,
                         **pair_kwargs,
                         **project_kwargs,
+                        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
                     )
                 )
                 site.hazards, site.timings["hazards"] = hz, dt
@@ -482,6 +495,7 @@ def run_pipeline(
                         workers=workers,
                         **pair_kwargs,
                         **project_kwargs,
+                        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
                     )
                 )
                 site.period_comparison, site.timings["period_comparison"] = per, dt
@@ -522,6 +536,7 @@ def run_pipeline(
         "backend": resolve_policy().backend,
         "allow_gee": resolve_policy().allow_gee,
         "climatology_baseline": list(climatology_baseline),
+        **({"crop_heat_thresholds": crop_heat_thresholds} if crop_heat_thresholds is not None else {}),
         "steps": {
             "climatology": run_climatology,
             "compare_sources": run_compare_sources,
