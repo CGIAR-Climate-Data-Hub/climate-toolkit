@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.1](https://github.com/CGIAR-Climate-Data-Hub/climate-toolkit/compare/v0.3.0...v0.3.1) (2026-12-24)
+
+
+### Documentation
+
+* adopt the Climate Toolkit map-pin logo ([#215](https://github.com/CGIAR-Climate-Data-Hub/climate-toolkit/issues/215)) ([08a988e](https://github.com/CGIAR-Climate-Data-Hub/climate-toolkit/commit/08a988e90ac688db2f49564883715f7c5df2daec))
+
 ## [0.3.0](https://github.com/CGIAR-Climate-Data-Hub/climate-toolkit/compare/v0.2.2...v0.3.0) (2026-11-18)
 
 
