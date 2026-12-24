@@ -1,4 +1,10 @@
-# Climate Data Toolkit
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/toolkit/climate-toolkit-primary-reverse.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logos/toolkit/climate-toolkit-primary-colour.png">
+    <img src="https://raw.githubusercontent.com/CGIAR-Climate-Data-Hub/climate-toolkit/3c0be393645a4a13455aedcf4b0443f451116216/docs/assets/logos/toolkit/climate-toolkit-primary-colour.png" alt="Climate Toolkit" width="296">
+  </picture>
+</h1>
 
 [Français](README.fr.md) · [Español](README.es.md)
 

@@ -6,6 +6,8 @@ repo_name: CGIAR-Climate-Data-Hub/climate-toolkit
 
 theme:
   name: material
+  logo: assets/logos/toolkit/climate-toolkit-32.svg
+  favicon: assets/logos/toolkit/favicon.ico
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
