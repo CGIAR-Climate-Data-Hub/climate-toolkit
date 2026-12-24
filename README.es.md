@@ -1,4 +1,10 @@
-# Climate Toolkit
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/toolkit/climate-toolkit-primary-reverse.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logos/toolkit/climate-toolkit-primary-colour.png">
+    <img src="https://raw.githubusercontent.com/CGIAR-Climate-Data-Hub/climate-toolkit/3c0be393645a4a13455aedcf4b0443f451116216/docs/assets/logos/toolkit/climate-toolkit-primary-colour.png" alt="Climate Toolkit" width="296">
+  </picture>
+</h1>
 
 [English](README.md) · [Français](README.fr.md)
 
@@ -18,4 +24,4 @@ Para visualizar los valores de estación y de malla por mes y por estación del 
 
 Añada `--uncertainty-html ensemble.html` a `climate-toolkit periods-ensemble` para visualizar la dispersión anual y estacional, los cambios por modelo y el número de modelos contribuyentes.
 
-<!-- source-sha256: ed0f5eb0297a9a643fb90218831b8a92800b566ee67f3e0e3cc2436ccd6d47ab -->
+<!-- source-sha256: 9e0d5d8e893f824fd127a2c025dcd14423b4289bc928b52b2910a5d7a6395b95 -->
