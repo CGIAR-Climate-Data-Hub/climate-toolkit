@@ -69,7 +69,7 @@ __all__ = [
 try:
     __version__ = version("climate-toolkit")
 except PackageNotFoundError:  # pragma: no cover - local source tree before install
-    __version__ = "0.3.0"
+    __version__ = "0.3.1"
 
 
 def __getattr__(name: str):
